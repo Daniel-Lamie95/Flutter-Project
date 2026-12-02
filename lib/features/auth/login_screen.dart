@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../theme.dart';
-import '../widgets/internmap_logo.dart';
+import '../../core/theme/app_theme.dart';
+import 'widgets/internmap_logo.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});

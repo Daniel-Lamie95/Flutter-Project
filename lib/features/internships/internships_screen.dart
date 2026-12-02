@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../models/student_data.dart';
-import '../theme.dart';
-import '../widgets/app_card.dart';
+import '../../core/models/student_data.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/app_card.dart';
 import 'internship_details_screen.dart';
 
 class InternshipsScreen extends StatefulWidget {
