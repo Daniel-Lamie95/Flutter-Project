@@ -46,7 +46,7 @@ class RoleSelectionScreen extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               _buildRoleCard(
-                icon: Icons.work_rounded,
+                icon: Icons.apartment_rounded,
                 title: "I'm a Company",
                 subtitle: 'Post internships,\nfind talent',
                 onTap: () => Navigator.pushNamed(context, '/register-company'),
@@ -69,7 +69,7 @@ class RoleSelectionScreen extends StatelessWidget {
   }) {
     return Card(
       color: AppColors.lavenderBg,
-      elevation: 1,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: const BorderSide(color: AppColors.cardBorder, width: 1.4),
@@ -81,9 +81,10 @@ class RoleSelectionScreen extends StatelessWidget {
           width: 52,
           height: 52,
           decoration: BoxDecoration(
+            color: AppColors.white,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(icon, color: AppColors.primary, size: 40),
+          child: Icon(icon, color: AppColors.primary, size: 28),
         ),
         title: Text(
           title,
