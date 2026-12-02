@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../models/student_data.dart';
 import '../theme.dart';
+import '../widgets/app_card.dart';
+import 'courses_screen.dart';
+import 'internships_screen.dart';
 
 class StudentHomeScreen extends StatefulWidget {
   final String studentName;
@@ -21,22 +24,26 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       body: SafeArea(
         child: _currentTab == 0
             ? _buildHomeBody()
-            : Center(
-                child: Text(
-                  const [
-                    'Home',
-                    'Internships',
-                    'Courses',
-                    'Applications',
-                    'Profile',
-                  ][_currentTab],
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textDark,
-                  ),
-                ),
-              ),
+            : _currentTab == 1
+                ? const InternshipsScreen()
+                : _currentTab == 2
+                    ? const CoursesScreen()
+                    : Center(
+                        child: Text(
+                          const [
+                            'Home',
+                            'Internships',
+                            'Courses',
+                            'Applications',
+                            'Profile',
+                          ][_currentTab],
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                      ),
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentTab,
@@ -240,14 +247,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   }
 
   Widget _buildInternshipCard(InternshipItem item) {
-    return Container(
+    return AppCard(
       width: 265,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -361,13 +362,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
   Widget _buildCourseCard(CourseItem course) {
     final percent = (course.progress * 100).round();
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Row(
         children: [
           Container(
