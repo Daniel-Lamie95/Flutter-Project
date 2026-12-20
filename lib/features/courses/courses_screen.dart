@@ -122,17 +122,13 @@ class _CoursesScreenState extends State<CoursesScreen> {
       },
       child: Row(
           children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                color: AppColors.darkNavy,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Icon(
-                Icons.code_rounded,
-                color: AppColors.primaryLight,
-                size: 32,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Image.asset(
+                course.logoAsset,
+                width: 68,
+                height: 68,
+                fit: BoxFit.cover,
               ),
             ),
             const SizedBox(width: 14),

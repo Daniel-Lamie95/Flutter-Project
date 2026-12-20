@@ -14,7 +14,17 @@ class CoursePlayerScreen extends StatefulWidget {
 class _CoursePlayerScreenState extends State<CoursePlayerScreen> {
   bool _isPlaying = false;
   int _selectedTab = 0; // 0 = Overview, 1 = Comments
-  int _lessonNumber = 1;
+  late int _lessonNumber = (widget.course.completedLessons + 1)
+      .clamp(1, widget.course.totalLessons);
+
+  @override
+  void initState() {
+    super.initState();
+    // Mark course as started as soon as the user opens it
+    if (widget.course.completedLessons == 0) {
+      widget.course.completedLessons = 1;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +36,17 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen> {
           // Video Player Area
           Container(
             height: 270,
-            color: AppColors.darkNavy,
+            decoration: BoxDecoration(
+              color: AppColors.darkNavy,
+              image: DecorationImage(
+                image: AssetImage(course.thumbnailAsset),
+                fit: BoxFit.cover,
+                colorFilter: ColorFilter.mode(
+                  Colors.black.withValues(alpha: 0.55),
+                  BlendMode.darken,
+                ),
+              ),
+            ),
             child: SafeArea(
               child: Column(
                 children: [
@@ -158,17 +178,25 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen> {
                   ElevatedButton(
                     onPressed: () {
                       setState(() {
+                        if (widget.course.completedLessons <
+                            widget.course.totalLessons) {
+                          widget.course.completedLessons++;
+                        }
                         if (_lessonNumber < course.totalLessons) {
                           _lessonNumber++;
                         }
                       });
                     },
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text('Next Lesson'),
-                        SizedBox(width: 8),
-                        Icon(Icons.arrow_forward_rounded, size: 20),
+                        Text(_lessonNumber >= course.totalLessons
+                            ? 'Course Completed ✓'
+                            : 'Next Lesson'),
+                        if (_lessonNumber < course.totalLessons) ...[
+                          const SizedBox(width: 8),
+                          const Icon(Icons.arrow_forward_rounded, size: 20),
+                        ],
                       ],
                     ),
                   ),

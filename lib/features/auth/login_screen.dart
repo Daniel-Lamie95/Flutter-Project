@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/services/auth_service.dart';
 import '../../core/theme/app_theme.dart';
 import 'widgets/internmap_logo.dart';
 
@@ -15,6 +16,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
   bool _rememberMe = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -23,23 +25,40 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _signIn() {
-    if (_formKey.currentState?.validate() ?? false) {
-      showDialog(
-        context: context,
-        builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          title: const Text('Successfully logged in'),
-          actions: [
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
+  Future<void> _signIn() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _isLoading = true);
+    try {
+      final userData = await AuthService().signIn(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
       );
+      if (!mounted) return;
+      final role = userData?['role'] ?? 'student';
+      if (role == 'company') {
+        Navigator.pushReplacementNamed(
+          context,
+          '/company-home',
+          arguments: {
+            'name': (userData?['companyName'] ?? 'Google').toString(),
+            'location': (userData?['location'] ?? '').toString(),
+          },
+        );
+      } else {
+        Navigator.pushReplacementNamed(
+          context,
+          '/student-home',
+          arguments: (userData?['name'] ?? 'Mina').toString(),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('Login failed: $e'), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -152,8 +171,10 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 28),
                 ElevatedButton(
-                  onPressed: _signIn,
-                  child: const Text('Sign In'),
+                  onPressed: _isLoading ? null : _signIn,
+                  child: _isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('Sign In'),
                 ),
                 const SizedBox(height: 36),
                 Row(

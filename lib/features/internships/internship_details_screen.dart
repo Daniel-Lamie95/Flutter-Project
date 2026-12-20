@@ -1,5 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../core/models/student_data.dart';
+import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
 
 class InternshipDetailsScreen extends StatefulWidget {
@@ -25,13 +27,23 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
             height: 170,
             width: double.infinity,
             decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [AppColors.darkNavy, AppColors.primary],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+              image: DecorationImage(
+                image: AssetImage('Skills/google_banner.jpg'),
+                fit: BoxFit.cover,
               ),
             ),
-            child: SafeArea(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.black.withValues(alpha: 0.45),
+                    Colors.transparent,
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+              ),
+              child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(
@@ -44,8 +56,10 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                           color: AppColors.white, size: 20),
                     ),
                     IconButton(
-                      onPressed: () =>
-                          setState(() => item.isSaved = !item.isSaved),
+                      onPressed: () {
+                        setState(() => item.isSaved = !item.isSaved);
+                        notifyStudentDataChanged();
+                      },
                       icon: Icon(
                         item.isSaved
                             ? Icons.bookmark_rounded
@@ -58,6 +72,7 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                 ),
               ),
             ),
+            ),
           ),
 
           Expanded(
@@ -66,21 +81,13 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: AppColors.lavenderBg,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      item.company[0],
-                      style: const TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                      ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.asset(
+                      item.logoAsset,
+                      width: 60,
+                      height: 60,
+                      fit: BoxFit.cover,
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -159,7 +166,20 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                   ],
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: () {
+                    onPressed: () async {
+                      setState(() => item.isApplied = true);
+                      notifyStudentDataChanged();
+                      try {
+                        await InternshipService().applyForInternship(
+                          internshipId: '${item.company}_${item.title}',
+                          internshipTitle: item.title,
+                          company: item.company,
+                          studentName:
+                              FirebaseAuth.instance.currentUser?.email ??
+                                  'Student',
+                        );
+                      } catch (_) {}
+                      if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(
                           content: Text('Applied to ${item.company}!'),
@@ -168,7 +188,9 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                         ),
                       );
                     },
-                    child: const Text('Apply for Internship'),
+                    child: Text(
+                      item.isApplied ? 'Applied ✓' : 'Apply for Internship',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Center(

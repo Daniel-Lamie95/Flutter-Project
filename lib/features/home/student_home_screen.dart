@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:percent_indicator/percent_indicator.dart';
 import '../../core/models/student_data.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
+import '../applications/student_applications_screen.dart';
+import '../courses/course_player_screen.dart';
 import '../courses/courses_screen.dart';
+import '../internships/internship_details_screen.dart';
 import '../internships/internships_screen.dart';
+import '../profile/student_profile_screen.dart';
 
 class StudentHomeScreen extends StatefulWidget {
   final String studentName;
@@ -19,63 +24,126 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      body: SafeArea(
-        child: _currentTab == 0
-            ? _buildHomeBody()
-            : _currentTab == 1
-                ? const InternshipsScreen()
-                : _currentTab == 2
-                    ? const CoursesScreen()
-                    : Center(
-                        child: Text(
-                          const [
-                            'Home',
-                            'Internships',
-                            'Courses',
-                            'Applications',
-                            'Profile',
-                          ][_currentTab],
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.textDark,
-                          ),
-                        ),
+    return ValueListenableBuilder<int>(
+      valueListenable: studentDataVersion,
+      builder: (context, _, _) {
+        final tabs = [
+          _buildHomeBody(),
+          const InternshipsScreen(),
+          const CoursesScreen(),
+          const StudentApplicationsScreen(),
+          StudentProfileScreen(studentName: widget.studentName),
+        ];
+
+        return Scaffold(
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset('Skills/light_bg.jpg', fit: BoxFit.cover),
+              SafeArea(
+                child: Stack(
+                  children: List.generate(tabs.length, (i) {
+                    final active = _currentTab == i;
+                    return IgnorePointer(
+                      ignoring: !active,
+                      child: AnimatedOpacity(
+                        opacity: active ? 1.0 : 0.0,
+                        duration: const Duration(milliseconds: 160),
+                        child: tabs[i],
                       ),
+                    );
+                  }),
+                ),
+              ),
+            ],
+          ),
+          bottomNavigationBar: BottomNavigationBar(
+            currentIndex: _currentTab,
+            onTap: (index) => setState(() => _currentTab = index),
+            type: BottomNavigationBarType.fixed,
+            backgroundColor: AppColors.white,
+            selectedItemColor: AppColors.primary,
+            unselectedItemColor: AppColors.textMuted,
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            items: const [
+              BottomNavigationBarItem(
+                icon: Icon(Icons.home_rounded),
+                label: 'Home',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.work_outline_rounded),
+                label: 'Internships',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.menu_book_rounded),
+                label: 'Courses',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.assignment_turned_in_outlined),
+                label: 'Applications',
+              ),
+              BottomNavigationBarItem(
+                icon: Icon(Icons.person_outline_rounded),
+                label: 'Profile',
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showNotifications() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentTab,
-        onTap: (index) => setState(() => _currentTab = index),
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: AppColors.white,
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.textMuted,
-        selectedFontSize: 12,
-        unselectedFontSize: 12,
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_rounded),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.work_outline_rounded),
-            label: 'Internships',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.menu_book_rounded),
-            label: 'Courses',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.assignment_turned_in_outlined),
-            label: 'Applications',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person_outline_rounded),
-            label: 'Profile',
-          ),
-        ],
+      builder: (context) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            Text(
+              'Notifications',
+              style: TextStyle(
+                color: AppColors.textDark,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SizedBox(height: 14),
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Color(0xFFE8F5E9),
+                child: Icon(Icons.check_circle_rounded, color: Colors.green),
+              ),
+              title: Text('You got accepted!',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('Google • Software Engineering Intern • 2h ago'),
+            ),
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AppColors.lavenderBg,
+                child: Icon(Icons.visibility_rounded, color: AppColors.primary),
+              ),
+              title: Text('Application Under Review',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('Microsoft • Data Science Intern • 1d ago'),
+            ),
+            ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AppColors.lavenderBg,
+                child: Icon(Icons.menu_book_rounded, color: AppColors.primary),
+              ),
+              title: Text('Keep learning!',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text('You are 70% through Python for Beginners'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -86,32 +154,41 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top bar: notification + avatar
+          // Top bar: logo + notification + avatar
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              Image.asset('Skills/logo.png', width: 30, height: 30),
+              const SizedBox(width: 8),
+              const Text(
+                'LaunchPath',
+                style: TextStyle(
+                  color: AppColors.textDark,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Spacer(),
               IconButton(
-                onPressed: () {},
+                onPressed: _showNotifications,
                 icon: const Icon(
                   Icons.notifications_none_rounded,
                   color: AppColors.textDark,
                   size: 26,
                 ),
               ),
-              const SizedBox(width: 8),
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: AppColors.lavenderBg,
-                child: const Icon(
-                  Icons.person_rounded,
-                  color: AppColors.primary,
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: () => setState(() => _currentTab = 4),
+                child: const CircleAvatar(
+                  radius: 20,
+                  backgroundImage: AssetImage('Skills/student_pfp.jpg'),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           Text(
-            'Hello, ${widget.studentName}! 👋',
+            'Hello, ${widget.studentName.isEmpty ? 'Mina' : widget.studentName[0].toUpperCase() + widget.studentName.substring(1)}!',
             style: const TextStyle(
               color: AppColors.textDark,
               fontSize: 26,
@@ -125,69 +202,81 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           ),
           const SizedBox(height: 20),
 
-          // Learning Progress Card
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.primary, AppColors.primaryLight],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Your Learning Progress',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                        ),
+          // Learning Progress Card (synced with started courses)
+          Builder(
+            builder: (context) {
+              final started =
+                  mockCourses.where((c) => c.completedLessons > 0).toList();
+              final completed = started.fold<int>(
+                  0, (sum, c) => sum + c.completedLessons);
+              final total =
+                  started.fold<int>(0, (sum, c) => sum + c.totalLessons);
+              final percent = total == 0 ? 0.0 : (completed / total).clamp(0.0, 1.0);
+              final percentText = '${(percent * 100).round()}%';
+
+              return Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.22),
+                      blurRadius: 16,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Your Learning Progress',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            total == 0
+                                ? 'Start a course\nto track progress'
+                                : '$completed of $total lessons\ncompleted',
+                            style: const TextStyle(
+                              color: AppColors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        '68%',
-                        style: TextStyle(
+                    ),
+                    CircularPercentIndicator(
+                      radius: 38,
+                      lineWidth: 8,
+                      percent: percent,
+                      animation: true,
+                      circularStrokeCap: CircularStrokeCap.round,
+                      progressColor: AppColors.white,
+                      backgroundColor: Colors.white.withValues(alpha: 0.22),
+                      center: Text(
+                        percentText,
+                        style: const TextStyle(
                           color: AppColors.white,
-                          fontSize: 28,
+                          fontSize: 16,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: const LinearProgressIndicator(
-                          value: 0.68,
-                          minHeight: 8,
-                          backgroundColor: Colors.white24,
-                          valueColor: AlwaysStoppedAnimation(AppColors.white),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 16),
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.menu_book_rounded,
-                    color: AppColors.white,
-                    size: 28,
-                  ),
-                ),
-              ],
-            ),
+              );
+            },
           ),
           const SizedBox(height: 24),
 
@@ -198,22 +287,55 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           const SizedBox(height: 12),
           SizedBox(
             height: 200,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: mockInternships.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 14),
-              itemBuilder: (context, index) =>
-                  _buildInternshipCard(mockInternships[index]),
+            child: Builder(
+              builder: (context) {
+                final recommended =
+                    mockInternships.where((i) => !i.isApplied).toList();
+                if (recommended.isEmpty) {
+                  return const Center(
+                    child: Text(
+                      'All internships applied!',
+                      style: TextStyle(color: AppColors.textMuted),
+                    ),
+                  );
+                }
+                return ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: recommended.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 14),
+                  itemBuilder: (context, index) =>
+                      _buildInternshipCard(recommended[index]),
+                );
+              },
             ),
           ),
           const SizedBox(height: 24),
 
-          // Continue Learning
+          // Continue Learning (courses the user started)
           _buildSectionHeader('Continue Learning', onSeeAll: () {
             setState(() => _currentTab = 2);
           }),
           const SizedBox(height: 12),
-          _buildCourseCard(mockCourses.first),
+          Builder(
+            builder: (context) {
+              final started =
+                  mockCourses.where((c) => c.completedLessons > 0).toList();
+              if (started.isEmpty) {
+                return const Text(
+                  'No courses started yet. Browse Courses to begin!',
+                  style: TextStyle(color: AppColors.textMuted),
+                );
+              }
+              return Column(
+                children: [
+                  for (final course in started) ...[
+                    _buildCourseCard(course),
+                    const SizedBox(height: 12),
+                  ],
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
@@ -249,26 +371,27 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   Widget _buildInternshipCard(InternshipItem item) {
     return AppCard(
       width: 265,
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => InternshipDetailsScreen(internship: item),
+          ),
+        );
+        if (mounted) setState(() {});
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.lavenderBg,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  item.company[0],
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  item.logoAsset,
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.cover,
                 ),
               ),
               const SizedBox(width: 12),
@@ -312,7 +435,16 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             children: [
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () {},
+                  onPressed: () {
+                    setState(() => item.isApplied = true);
+                    notifyStudentDataChanged();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Applied to ${item.company}!'),
+                        backgroundColor: AppColors.primary,
+                      ),
+                    );
+                  },
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(0, 42),
                   ),
@@ -321,7 +453,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               ),
               const SizedBox(width: 10),
               IconButton(
-                onPressed: () => setState(() => item.isSaved = !item.isSaved),
+                onPressed: () {
+                  setState(() => item.isSaved = !item.isSaved);
+                  notifyStudentDataChanged();
+                },
                 icon: Icon(
                   item.isSaved
                       ? Icons.bookmark_rounded
@@ -364,19 +499,24 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     final percent = (course.progress * 100).round();
     return AppCard(
       padding: const EdgeInsets.all(14),
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CoursePlayerScreen(course: course),
+          ),
+        );
+        if (mounted) setState(() {});
+      },
       child: Row(
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: AppColors.darkNavy,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.play_arrow_rounded,
-              color: AppColors.white,
-              size: 36,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Image.asset(
+              course.logoAsset,
+              width: 64,
+              height: 64,
+              fit: BoxFit.cover,
             ),
           ),
           const SizedBox(width: 14),
@@ -396,15 +536,14 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: course.progress,
-                          minHeight: 7,
-                          backgroundColor: AppColors.lavenderBg,
-                          valueColor:
-                              const AlwaysStoppedAnimation(AppColors.primary),
-                        ),
+                      child: LinearPercentIndicator(
+                        padding: EdgeInsets.zero,
+                        lineHeight: 8,
+                        percent: course.progress,
+                        animation: true,
+                        barRadius: const Radius.circular(99),
+                        backgroundColor: AppColors.lavenderBg,
+                        progressColor: AppColors.primary,
                       ),
                     ),
                     const SizedBox(width: 10),

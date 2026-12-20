@@ -13,15 +13,33 @@ class InternshipsScreen extends StatefulWidget {
 
 class _InternshipsScreenState extends State<InternshipsScreen> {
   String _selectedFilter = 'All';
+  bool _showSearch = false;
+  String _searchQuery = '';
 
   List<InternshipItem> get _filteredInternships {
-    if (_selectedFilter == 'All') return mockInternships;
-    return mockInternships.where((i) => i.type == _selectedFilter).toList();
+    final available = mockInternships.where((i) {
+      if (i.isApplied) return false;
+      if (_searchQuery.isNotEmpty) {
+        final q = _searchQuery.toLowerCase();
+        return i.title.toLowerCase().contains(q) ||
+            i.company.toLowerCase().contains(q) ||
+            i.location.toLowerCase().contains(q);
+      }
+      return true;
+    });
+    if (_selectedFilter == 'All') return available.toList();
+    if (_selectedFilter == 'Saved') {
+      return available.where((i) => i.isSaved).toList();
+    }
+    return available.where((i) => i.type == _selectedFilter).toList();
   }
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
+    return ValueListenableBuilder<int>(
+      valueListenable: studentDataVersion,
+      builder: (context, _, _) {
+        return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         child: Column(
@@ -39,8 +57,16 @@ class _InternshipsScreenState extends State<InternshipsScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () {},
-                  icon: const Icon(Icons.search_rounded, size: 26),
+                  onPressed: () {
+                    setState(() {
+                      _showSearch = !_showSearch;
+                      if (!_showSearch) _searchQuery = '';
+                    });
+                  },
+                  icon: Icon(
+                    _showSearch ? Icons.close_rounded : Icons.search_rounded,
+                    size: 26,
+                  ),
                 ),
               ],
             ),
@@ -48,35 +74,54 @@ class _InternshipsScreenState extends State<InternshipsScreen> {
               'Find the perfect opportunity',
               style: TextStyle(color: AppColors.textMuted, fontSize: 14),
             ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                for (final filter in ['All', 'Remote', 'On-site']) ...[
-                  ChoiceChip(
-                    label: Text(filter),
-                    selected: _selectedFilter == filter,
-                    selectedColor: AppColors.primary,
-                    backgroundColor: AppColors.lavenderBg,
-                    labelStyle: TextStyle(
-                      color: _selectedFilter == filter
-                          ? AppColors.white
-                          : AppColors.textDark,
-                      fontWeight: FontWeight.w600,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide.none,
-                    ),
-                    onSelected: (_) => setState(() => _selectedFilter = filter),
+            if (_showSearch) ...[
+              const SizedBox(height: 12),
+              TextField(
+                autofocus: true,
+                onChanged: (val) => setState(() => _searchQuery = val),
+                decoration: InputDecoration(
+                  hintText: 'Search internships, companies...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  filled: true,
+                  fillColor: AppColors.lavenderBg,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
                   ),
-                  const SizedBox(width: 8),
-                ],
-                const Spacer(),
-                IconButton(
-                  onPressed: () {},
-                  icon: const Icon(Icons.tune_rounded, color: AppColors.textDark),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
-              ],
+              ),
+            ],
+            const SizedBox(height: 16),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final filter in ['All', 'Remote', 'On-site', 'Saved']) ...[
+                    ChoiceChip(
+                      label: Text(filter),
+                      selected: _selectedFilter == filter,
+                      selectedColor: AppColors.primary,
+                      backgroundColor: AppColors.lavenderBg,
+                      labelStyle: TextStyle(
+                        color: _selectedFilter == filter
+                            ? AppColors.white
+                            : AppColors.textDark,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                        side: BorderSide.none,
+                      ),
+                      onSelected: (_) => setState(() => _selectedFilter = filter),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             Expanded(
@@ -93,38 +138,33 @@ class _InternshipsScreenState extends State<InternshipsScreen> {
         ),
       ),
     );
+      },
+    );
   }
 
   Widget _buildCard(InternshipItem item) {
     return AppCard(
-      onTap: () {
-        Navigator.push(
+      onTap: () async {
+        await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => InternshipDetailsScreen(internship: item),
           ),
         );
+        if (mounted) setState(() {});
       },
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.lavenderBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    item.company[0],
-                    style: const TextStyle(
-                      color: AppColors.primary,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.asset(
+                    item.logoAsset,
+                    width: 44,
+                    height: 44,
+                    fit: BoxFit.cover,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -151,7 +191,10 @@ class _InternshipsScreenState extends State<InternshipsScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => setState(() => item.isSaved = !item.isSaved),
+                  onPressed: () {
+                    setState(() => item.isSaved = !item.isSaved);
+                    notifyStudentDataChanged();
+                  },
                   icon: Icon(
                     item.isSaved
                         ? Icons.favorite_rounded
@@ -201,14 +244,15 @@ class _InternshipsScreenState extends State<InternshipsScreen> {
                   ),
                 ),
                 ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
+                  onPressed: () async {
+                    await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (_) =>
                             InternshipDetailsScreen(internship: item),
                       ),
                     );
+                    if (mounted) setState(() {});
                   },
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(86, 38),

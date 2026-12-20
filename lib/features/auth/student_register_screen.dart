@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/services/auth_service.dart';
 import '../../core/theme/app_theme.dart';
 
 class StudentRegisterScreen extends StatefulWidget {
@@ -14,6 +15,9 @@ class _StudentRegisterScreenState extends State<StudentRegisterScreen> {
   final _emailController = TextEditingController();
   final _majorController = TextEditingController();
   final _countryController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _isPasswordVisible = false;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -21,16 +25,34 @@ class _StudentRegisterScreenState extends State<StudentRegisterScreen> {
     _emailController.dispose();
     _majorController.dispose();
     _countryController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
-  void _register() {
-    if (_formKey.currentState?.validate() ?? false) {
+  Future<void> _register() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() => _isLoading = true);
+    try {
+      await AuthService().registerStudent(
+        name: _nameController.text.trim(),
+        email: _emailController.text.trim(),
+        major: _majorController.text.trim(),
+        country: _countryController.text.trim(),
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
       Navigator.pushReplacementNamed(
         context,
         '/student-home',
         arguments: _nameController.text.trim(),
       );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -110,10 +132,34 @@ class _StudentRegisterScreenState extends State<StudentRegisterScreen> {
                   validator: (val) =>
                       (val == null || val.trim().isEmpty) ? 'Enter your country' : null,
                 ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _passwordController,
+                  obscureText: !_isPasswordVisible,
+                  decoration: InputDecoration(
+                    hintText: 'Password',
+                    prefixIcon: const Icon(Icons.lock_outline_rounded),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _isPasswordVisible
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                      onPressed: () {
+                        setState(() => _isPasswordVisible = !_isPasswordVisible);
+                      },
+                    ),
+                  ),
+                  validator: (val) => (val == null || val.length < 6)
+                      ? 'Password must be at least 6 characters'
+                      : null,
+                ),
                 const SizedBox(height: 32),
                 ElevatedButton(
-                  onPressed: _register,
-                  child: const Text('Create Account'),
+                  onPressed: _isLoading ? null : _register,
+                  child: _isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('Create Account'),
                 ),
               ],
             ),

@@ -1,5 +1,11 @@
+import 'package:flutter/foundation.dart';
+
+final ValueNotifier<int> studentDataVersion = ValueNotifier<int>(0);
+void notifyStudentDataChanged() => studentDataVersion.value++;
+
 class InternshipItem {
   final String company;
+  final String logoAsset;
   final String title;
   final String type;
   final String location;
@@ -7,9 +13,12 @@ class InternshipItem {
   final String description;
   final List<String> requirements;
   bool isSaved;
+  bool isApplied;
+  String status;
 
   InternshipItem({
     required this.company,
+    required this.logoAsset,
     required this.title,
     required this.type,
     required this.location,
@@ -17,35 +26,45 @@ class InternshipItem {
     required this.description,
     required this.requirements,
     this.isSaved = false,
+    this.isApplied = false,
+    this.status = 'Pending',
   });
 }
 
 class CourseItem {
   final String title;
+  final String logoAsset;
+  final String thumbnailAsset;
   final String category;
   final String level;
   final String rating;
-  final double progress;
+  int completedLessons;
   final String currentLessonTitle;
   final int totalLessons;
   final String overview;
 
-  const CourseItem({
+  CourseItem({
     required this.title,
+    required this.logoAsset,
+    required this.thumbnailAsset,
     required this.category,
     required this.level,
     required this.rating,
-    required this.progress,
+    this.completedLessons = 0,
     required this.currentLessonTitle,
     required this.totalLessons,
     required this.overview,
   });
+
+  double get progress =>
+      totalLessons == 0 ? 0 : (completedLessons / totalLessons).clamp(0.0, 1.0);
 }
 
 // Mock data — easy to replace with backend API later
 final List<InternshipItem> mockInternships = [
   InternshipItem(
     company: 'Google',
+    logoAsset: 'Skills/google_logo.jpg',
     title: 'Software Engineering Intern',
     type: 'Remote',
     location: 'Remote • Worldwide',
@@ -57,9 +76,12 @@ final List<InternshipItem> mockInternships = [
       'Strong programming skills',
       'Relevant coursework',
     ],
+    isApplied: true,
+    status: 'Under Review',
   ),
   InternshipItem(
     company: 'Microsoft',
+    logoAsset: 'Skills/microsoft_logo.png',
     title: 'Data Science Intern',
     type: 'Remote',
     location: 'Remote • USA',
@@ -74,6 +96,7 @@ final List<InternshipItem> mockInternships = [
   ),
   InternshipItem(
     company: 'Meta',
+    logoAsset: 'Skills/meta_logo.png',
     title: 'Product Engineering Intern',
     type: 'On-site',
     location: 'On-site • USA',
@@ -86,40 +109,61 @@ final List<InternshipItem> mockInternships = [
       'Strong communication skills',
     ],
   ),
+  InternshipItem(
+    company: 'Riot Games',
+    logoAsset: 'Skills/riot_logo.png',
+    title: 'Game Engineering Intern',
+    type: 'On-site',
+    location: 'On-site • Los Angeles',
+    term: 'Summer 2026',
+    description:
+        'Collaborate with Riot engineers on gameplay systems, tools, and live services.',
+    requirements: const [
+      'Strong C++ or C# fundamentals',
+      'Passion for multiplayer games',
+      'Currently pursuing CS or Game Dev degree',
+    ],
+  ),
 ];
 
-const List<CourseItem> mockCourses = [
+final List<CourseItem> mockCourses = [
   CourseItem(
     title: 'Python for Beginners',
+    logoAsset: 'Skills/course_python.png',
+    thumbnailAsset: 'Skills/python_thumb.jpg',
     category: 'Programming',
     level: 'Beginner',
     rating: '4.5 (12k)',
-    progress: 0.70,
+    completedLessons: 5,
     currentLessonTitle: 'Introduction to Python',
     totalLessons: 8,
     overview:
-        'Get started with Python programming and write your first program!',
+        'Learn Python from scratch: variables, data types, loops, functions, and writing clean scripts. By the end of this course you will build your own command-line mini-projects.',
   ),
   CourseItem(
     title: 'DSA with Python',
+    logoAsset: 'Skills/dsa_logo.png',
+    thumbnailAsset: 'Skills/dsa_thumb.jpg',
     category: 'Data Science',
     level: 'Intermediate',
     rating: '4.7 (8k)',
-    progress: 0.45,
+    completedLessons: 0,
     currentLessonTitle: 'Arrays & Linked Lists',
     totalLessons: 12,
     overview:
-        'Master core data structures and algorithms for technical interviews.',
+        'Master essential Data Structures & Algorithms in Python including arrays, linked lists, stacks, queues, trees, and Big-O analysis to ace technical internship interviews.',
   ),
   CourseItem(
     title: 'Web Development with Flutter',
+    logoAsset: 'Skills/flutter_logo.png',
+    thumbnailAsset: 'Skills/flutter_thumb.jpg',
     category: 'Programming',
     level: 'Beginner',
     rating: '4.6 (6k)',
-    progress: 0.30,
+    completedLessons: 0,
     currentLessonTitle: 'Responsive Layouts in Flutter',
     totalLessons: 10,
     overview:
-        'Build modern responsive web and mobile apps using a single Flutter codebase.',
+        'Build fast, responsive cross-platform web and mobile interfaces with Flutter. Learn widgets, state management, navigation, and clean UI architecture.',
   ),
 ];

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "383972757981",
+    "project_id": "launchpath-ae9c4",
+    "storage_bucket": "launchpath-ae9c4.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:383972757981:android:955d424de44b524a142634",
+        "android_client_info": {
+          "package_name": "com.example.launchpathprojectfinal"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAnTMMYkhY0CgLR2Zl36UxY0YJ8ruA8-O4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
