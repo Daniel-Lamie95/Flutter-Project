@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase secrets (keep out of version control)
+lib/core/config/firebase_config.dart
+android/app/google-services.json

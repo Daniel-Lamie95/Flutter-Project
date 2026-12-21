@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:launchpathprojectfinal/core/models/student.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import '../../core/models/student_data.dart';
+import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import '../applications/student_applications_screen.dart';
@@ -456,9 +457,20 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             children: [
               Expanded(
                 child: ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
                     setState(() => item.isApplied = true);
                     notifyStudentDataChanged();
+                    try {
+                      await InternshipService().applyForInternship(
+                        internshipId: '${item.company}_${item.title}',
+                        internshipTitle: item.title,
+                        company: item.company,
+                        studentName:
+                            FirebaseAuth.instance.currentUser?.email ??
+                                widget.studentName,
+                      );
+                    } catch (_) {}
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Applied to ${item.company}!'),
