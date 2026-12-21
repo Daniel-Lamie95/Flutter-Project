@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
@@ -13,6 +14,7 @@ class StudentProfileScreen extends StatefulWidget {
 }
 
 class _StudentProfileScreenState extends State<StudentProfileScreen> {
+  
   late String _fullName = widget.studentName;
   String _email = 'mina@example.com';
   String _phone = '+20 010 1234 5678';
@@ -380,7 +382,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
             const SizedBox(height: 12),
             ElevatedButton.icon(
               onPressed: () {
-                Navigator.pushNamedAndRemoveUntil(context, '/', (r) => false);
+                FirebaseAuth.instance.signOut();
+                Navigator.pushReplacementNamed(context, '/login');
               },
               icon: const Icon(Icons.logout_rounded),
               label: const Text('Log Out'),

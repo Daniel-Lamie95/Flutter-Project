@@ -38,6 +38,8 @@ dependencies:
   firebase_auth: ^7.1.0
   cloud_firestore: ^7.2.0
   percent_indicator: ^4.2.5
+  file_picker: ^13.6.3
+  firebase_storage: ^14.2.0
 
 dev_dependencies:
   flutter_test:
@@ -78,6 +80,7 @@ flutter:
     - Skills/python_thumb.jpg
     - Skills/dsa_thumb.jpg
     - Skills/flutter_thumb.jpg
+    - assets/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -11,17 +11,21 @@ class AuthService {
     required String major,
     required String country,
     required String password,
+    required String pfpurl,
   }) async {
     final cred = await _auth.createUserWithEmailAndPassword(
       email: email,
       password: password,
     );
+
     await _db.collection('users').doc(cred.user!.uid).set({
       'role': 'student',
       'name': name,
       'email': email,
       'major': major,
       'country': country,
+      'pfpurl': pfpurl,
+      'photoUrl': pfpurl,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }

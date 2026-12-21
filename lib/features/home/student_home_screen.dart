@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:launchpathprojectfinal/core/models/student.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import '../../core/models/student_data.dart';
 import '../../core/theme/app_theme.dart';
@@ -9,6 +12,7 @@ import '../courses/courses_screen.dart';
 import '../internships/internship_details_screen.dart';
 import '../internships/internships_screen.dart';
 import '../profile/student_profile_screen.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class StudentHomeScreen extends StatefulWidget {
   final String studentName;
@@ -19,9 +23,25 @@ class StudentHomeScreen extends StatefulWidget {
   State<StudentHomeScreen> createState() => _StudentHomeScreenState();
 }
 
+
 class _StudentHomeScreenState extends State<StudentHomeScreen> {
   int _currentTab = 0;
 
+  // data[index].data()['name']
+  List<QueryDocumentSnapshot> studentData = [];
+  // List for applications, courses, and internships can be added here if needed
+
+  Future<void> _loadStudentData() async {
+    final querySnapshot = 
+      await FirebaseFirestore.instance
+        .collection('users')
+        .where('id', isEqualTo: FirebaseAuth.instance.currentUser!.uid).get();
+
+    setState(() {
+      studentData = querySnapshot.docs;
+    });
+      }
+      
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
@@ -116,6 +136,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             ),
             SizedBox(height: 14),
             ListTile(
+              //mock data
               leading: CircleAvatar(
                 backgroundColor: Color(0xFFE8F5E9),
                 child: Icon(Icons.check_circle_rounded, color: Colors.green),
@@ -181,7 +202,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 onTap: () => setState(() => _currentTab = 4),
                 child: const CircleAvatar(
                   radius: 20,
-                  backgroundImage: AssetImage('Skills/student_pfp.jpg'),
+                  backgroundImage: AssetImage('assets/student.jpeg'),
                 ),
               ),
             ],

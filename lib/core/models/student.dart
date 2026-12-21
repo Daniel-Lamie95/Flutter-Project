@@ -10,7 +10,7 @@ class Student {
   final String bio;
   final List<String> skills;
   final String? photoUrl;
-  final String? resumeUrl;
+  final String? cvUrl;
 
   Student({
     required this.uid,
@@ -24,7 +24,7 @@ class Student {
     this.bio = '',
     List<String> skills = const [],
     this.photoUrl,
-    this.resumeUrl,
+    this.cvUrl,
   }) : skills = List.unmodifiable(skills);
 
   factory Student.fromMap({
@@ -45,7 +45,7 @@ class Student {
       bio: (data['bio'] ?? '').toString(),
       skills: rawSkills is List ? rawSkills.whereType<String>().toList() : const [],
       photoUrl: data['photoUrl'] as String?,
-      resumeUrl: data['resumeUrl'] as String?,
+      cvUrl: data['cvUrl'] as String?,
     );
   }
 
@@ -60,6 +60,6 @@ class Student {
         'bio': bio,
         'skills': skills,
         'photoUrl': photoUrl,
-        'resumeUrl': resumeUrl,
+        'cvUrl': cvUrl,
       };
 }
