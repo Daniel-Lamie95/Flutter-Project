@@ -1,12 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+
 import '../../core/theme/app_theme.dart';
 import '../../core/services/student_service.dart';
+import '../../core/utils/student_photo_provider.dart';
+
+import 'package:path/path.dart' as p;
 
 class EditStudentProfileScreen extends StatefulWidget {
   final String fullName;
   final String university;
   final String major;
   final String location;
+  final String? photoUrl;
 
   const EditStudentProfileScreen({
     super.key,
@@ -14,6 +23,7 @@ class EditStudentProfileScreen extends StatefulWidget {
     required this.university,
     required this.major,
     required this.location,
+    required this.photoUrl,
   });
 
   @override
@@ -26,7 +36,10 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
   late final _locationCtrl = TextEditingController(text: widget.location);
   late String _university = widget.university;
   late String _major = widget.major;
+  late String? _photoUrl = widget.photoUrl; // Default photo URL
   bool _isSaving = false;
+  final ImagePicker picker = ImagePicker();
+  String? _pickedPath;
 
   final _universities = const ['AASTMT', 'Cairo University', 'AUC', 'GUC'];
   final _majors = const [
@@ -36,6 +49,9 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
     'Business',
   ];
 
+  ImageProvider get _avatarImage =>
+      studentPhotoProvider(_pickedPath ?? _photoUrl);
+
   Future<void> _saveProfile() async {
     setState(() => _isSaving = true);
 
@@ -43,11 +59,20 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
       final name = _nameCtrl.text.trim();
       final location = _locationCtrl.text.trim();
 
+      if (_pickedPath != null) {
+        final dir = await getApplicationDocumentsDirectory();
+        final fileName =
+            'pfp_${DateTime.now().millisecondsSinceEpoch}${p.extension(_pickedPath!)}';
+        final saved = await File(_pickedPath!).copy(p.join(dir.path, fileName));
+        _photoUrl = saved.path; // complete full path
+      }
+
       await StudentService().updateStudentProfile(
         name: name,
         university: _university,
         major: _major,
         location: location,
+        photoUrl: _photoUrl,
       );
 
       if (!mounted) return;
@@ -56,18 +81,36 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
         'university': _university,
         'major': _major,
         'location': location,
+        'photoUrl': _photoUrl,
       });
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save profile: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not save profile: $error')));
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
   }
 
-  
+  Future<void> _pickImage() async {
+    try {
+      final XFile? image = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        imageQuality: 85,
+      );
+
+      if (image == null || !mounted) return;
+
+      setState(() => _pickedPath = image.path);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Could not select photo: $error')));
+    }
+  }
 
   @override
   void dispose() {
@@ -93,8 +136,10 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
                     children: [
                       IconButton(
                         onPressed: () => Navigator.pop(context),
-                        icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                            size: 20),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          size: 20,
+                        ),
                       ),
                       const SizedBox(width: 4),
                       const Text(
@@ -113,10 +158,9 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
                       children: [
                         Stack(
                           children: [
-                            const CircleAvatar(
+                            CircleAvatar(
                               radius: 46,
-                              backgroundImage:
-                                  AssetImage('Skills/student_pfp.jpg'),
+                              backgroundImage: _avatarImage,
                             ),
                             Positioned(
                               right: 0,
@@ -124,19 +168,17 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
                               child: CircleAvatar(
                                 radius: 16,
                                 backgroundColor: AppColors.primary,
-                                child: const Icon(Icons.camera_alt_rounded,
-                                    size: 16, color: AppColors.white),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  size: 16,
+                                  color: AppColors.white,
+                                ),
                               ),
                             ),
                           ],
                         ),
                         TextButton(
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text('Photo updated (mockup)')),
-                            );
-                          },
+                          onPressed: _isSaving ? null : _pickImage,
                           child: const Text(
                             'Change Photo',
                             style: TextStyle(

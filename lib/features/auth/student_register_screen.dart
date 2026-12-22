@@ -40,7 +40,6 @@ class _StudentRegisterScreenState extends State<StudentRegisterScreen> {
         major: _majorController.text.trim(),
         country: _countryController.text.trim(),
         password: _passwordController.text,
-        pfpurl: 'Skills/student_pfp.jpg',
       );
       if (!mounted) return;
       Navigator.pushReplacementNamed(

@@ -11,7 +11,6 @@ class AuthService {
     required String major,
     required String country,
     required String password,
-    required String pfpurl,
   }) async {
     final cred = await _auth.createUserWithEmailAndPassword(
       email: email,
@@ -24,8 +23,7 @@ class AuthService {
       'email': email,
       'major': major,
       'country': country,
-      'pfpurl': pfpurl,
-      'photoUrl': pfpurl,
+      'photoUrl': null,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }

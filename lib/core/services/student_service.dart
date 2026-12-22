@@ -46,6 +46,7 @@ class StudentService {
     String? major,
     String? location,
     String? cvUrl,
+    String? photoUrl,
   }) {
     final updates = <String, dynamic>{};
     if (name != null) updates['name'] = name;
@@ -53,6 +54,7 @@ class StudentService {
     if (major != null) updates['major'] = major;
     if (location != null) updates['location'] = location;
     if (cvUrl != null) updates['cvUrl'] = cvUrl;
+    if (photoUrl != null) updates['photoUrl'] = photoUrl;
     if (updates.isEmpty) {
       throw ArgumentError('Provide at least one profile field to update.');
     }
@@ -62,6 +64,7 @@ class StudentService {
         .doc(getCurrentStudentId())
         .update(updates);
   }
+
 
   Future<void> updateStudentCvUrl(String cvUrl) async {
     final normalizedUrl = cvUrl.trim();

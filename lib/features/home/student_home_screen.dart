@@ -2,7 +2,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:launchpathprojectfinal/core/models/student.dart';
 import 'package:launchpathprojectfinal/core/services/student_service.dart';
+import 'package:launchpathprojectfinal/core/utils/student_photo_provider.dart';
 import 'package:percent_indicator/percent_indicator.dart';
+
 import '../../core/models/student_data.dart';
 import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -15,13 +17,11 @@ import '../internships/internships_screen.dart';
 import '../profile/student_profile_screen.dart';
 
 class StudentHomeScreen extends StatefulWidget {
-
   const StudentHomeScreen({super.key});
 
   @override
   State<StudentHomeScreen> createState() => _StudentHomeScreenState();
 }
-
 
 class _StudentHomeScreenState extends State<StudentHomeScreen> {
   int _currentTab = 0;
@@ -44,7 +44,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       _loadError = null;
     });
 
-    try{
+    try {
       final student = await studentService.getStudentProfile(
         id: studentService.getCurrentStudentId(),
       );
@@ -54,7 +54,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
         _student = student;
         _isLoading = false;
       });
-
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -70,8 +69,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     return '${name[0].toUpperCase()}${name.substring(1)}';
   }
 
-
-      
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
@@ -109,7 +106,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           ),
           bottomNavigationBar: BottomNavigationBar(
             currentIndex: _currentTab,
-            onTap: (index) => setState(() => _currentTab = index),
+            onTap: (index) {
+              setState(() => _currentTab = index);
+              if (index == 0) _loadStudentData();
+            },
             type: BottomNavigationBarType.fixed,
             backgroundColor: AppColors.white,
             selectedItemColor: AppColors.primary,
@@ -171,8 +171,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 backgroundColor: Color(0xFFE8F5E9),
                 child: Icon(Icons.check_circle_rounded, color: Colors.green),
               ),
-              title: Text('You got accepted!',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+              title: Text(
+                'You got accepted!',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               subtitle: Text('Google • Software Engineering Intern • 2h ago'),
             ),
             ListTile(
@@ -180,8 +182,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 backgroundColor: AppColors.lavenderBg,
                 child: Icon(Icons.visibility_rounded, color: AppColors.primary),
               ),
-              title: Text('Application Under Review',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+              title: Text(
+                'Application Under Review',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               subtitle: Text('Microsoft • Data Science Intern • 1d ago'),
             ),
             ListTile(
@@ -189,8 +193,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 backgroundColor: AppColors.lavenderBg,
                 child: Icon(Icons.menu_book_rounded, color: AppColors.primary),
               ),
-              title: Text('Keep learning!',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+              title: Text(
+                'Keep learning!',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
               subtitle: Text('You are 70% through Python for Beginners'),
             ),
           ],
@@ -230,9 +236,9 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               const SizedBox(width: 4),
               GestureDetector(
                 onTap: () => setState(() => _currentTab = 4),
-                child: const CircleAvatar(
+                child: CircleAvatar(
                   radius: 20,
-                  backgroundImage: AssetImage('assets/student.jpeg'),
+                  backgroundImage: studentPhotoProvider(_student?.photoUrl),
                 ),
               ),
             ],
@@ -241,10 +247,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           if (_isLoading)
             const Text(
               'Loading profile...',
-              style: TextStyle(
-                color: AppColors.textMuted,
-                fontSize: 16,
-              ),
+              style: TextStyle(color: AppColors.textMuted, fontSize: 16),
             )
           else if (_loadError != null)
             Row(
@@ -280,13 +283,20 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           // Learning Progress Card (synced with started courses)
           Builder(
             builder: (context) {
-              final started =
-                  mockCourses.where((c) => c.completedLessons > 0).toList();
+              final started = mockCourses
+                  .where((c) => c.completedLessons > 0)
+                  .toList();
               final completed = started.fold<int>(
-                  0, (sum, c) => sum + c.completedLessons);
-              final total =
-                  started.fold<int>(0, (sum, c) => sum + c.totalLessons);
-              final percent = total == 0 ? 0.0 : (completed / total).clamp(0.0, 1.0);
+                0,
+                (sum, c) => sum + c.completedLessons,
+              );
+              final total = started.fold<int>(
+                0,
+                (sum, c) => sum + c.totalLessons,
+              );
+              final percent = total == 0
+                  ? 0.0
+                  : (completed / total).clamp(0.0, 1.0);
               final percentText = '${(percent * 100).round()}%';
 
               return Container(
@@ -356,16 +366,20 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           const SizedBox(height: 24),
 
           // Recommended for You
-          _buildSectionHeader('Recommended for You', onSeeAll: () {
-            setState(() => _currentTab = 1);
-          }),
+          _buildSectionHeader(
+            'Recommended for You',
+            onSeeAll: () {
+              setState(() => _currentTab = 1);
+            },
+          ),
           const SizedBox(height: 12),
           SizedBox(
             height: 200,
             child: Builder(
               builder: (context) {
-                final recommended =
-                    mockInternships.where((i) => !i.isApplied).toList();
+                final recommended = mockInternships
+                    .where((i) => !i.isApplied)
+                    .toList();
                 if (recommended.isEmpty) {
                   return const Center(
                     child: Text(
@@ -387,14 +401,18 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           const SizedBox(height: 24),
 
           // Continue Learning (courses the user started)
-          _buildSectionHeader('Continue Learning', onSeeAll: () {
-            setState(() => _currentTab = 2);
-          }),
+          _buildSectionHeader(
+            'Continue Learning',
+            onSeeAll: () {
+              setState(() => _currentTab = 2);
+            },
+          ),
           const SizedBox(height: 12),
           Builder(
             builder: (context) {
-              final started =
-                  mockCourses.where((c) => c.completedLessons > 0).toList();
+              final started = mockCourses
+                  .where((c) => c.completedLessons > 0)
+                  .toList();
               if (started.isEmpty) {
                 return const Text(
                   'No courses started yet. Browse Courses to begin!',
@@ -521,7 +539,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                         studentName:
                             FirebaseAuth.instance.currentUser?.email ??
                             studentService.getCurrentStudentId(),
-                                
                       );
                     } catch (_) {}
                     if (!context.mounted) return;
@@ -535,7 +552,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(0, 42),
                   ),
-                  child: const Text('Apply Now', style: TextStyle(fontSize: 14)),
+                  child: const Text(
+                    'Apply Now',
+                    style: TextStyle(fontSize: 14),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -589,9 +609,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
       onTap: () async {
         await Navigator.push(
           context,
-          MaterialPageRoute(
-            builder: (_) => CoursePlayerScreen(course: course),
-          ),
+          MaterialPageRoute(builder: (_) => CoursePlayerScreen(course: course)),
         );
         if (mounted) setState(() {});
       },
