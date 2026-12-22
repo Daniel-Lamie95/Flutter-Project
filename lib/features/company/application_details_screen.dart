@@ -107,6 +107,26 @@ class ApplicationDetailsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
+              if (applicant.whyJoin.isNotEmpty) ...[
+                const Text(
+                  'Why They Want to Join',
+                  style: TextStyle(
+                    color: AppColors.textDark,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  applicant.whyJoin,
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
               const Text(
                 'Skills',
                 style: TextStyle(
@@ -131,9 +151,32 @@ class ApplicationDetailsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 20),
               OutlinedButton.icon(
-                onPressed: () {},
+                onPressed: () {
+                  final cv = applicant.cvUrl;
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('Submitted CV / Resume'),
+                      content: Text(
+                        (cv != null && cv.isNotEmpty)
+                            ? cv
+                            : 'No CV link was attached by this applicant.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Close'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
                 icon: const Icon(Icons.description_outlined),
-                label: const Text('View Resume'),
+                label: Text(
+                  (applicant.cvUrl != null && applicant.cvUrl!.isNotEmpty)
+                      ? 'View Submitted CV'
+                      : 'View Resume',
+                ),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(double.infinity, 48),
                   foregroundColor: AppColors.textDark,
@@ -151,21 +194,50 @@ class ApplicationDetailsScreen extends StatelessWidget {
                       onPressed: () async {
                         if (applicationId != null) {
                           await InternshipService().updateApplicationStatus(
-                              applicationId!, 'Shortlisted');
+                              applicationId!, 'Accepted');
                         }
                         if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Applicant shortlisted!'),
+                            content: Text('Applicant accepted!'),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                        Navigator.pop(context);
+                      },
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Accept'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        minimumSize: const Size(0, 50),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () async {
+                        if (applicationId != null) {
+                          await InternshipService().updateApplicationStatus(
+                              applicationId!, 'Invited');
+                        }
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Applicant invited for interview!'),
                             backgroundColor: AppColors.primary,
                           ),
                         );
+                        Navigator.pop(context);
                       },
-                      icon: const Icon(Icons.check_rounded),
-                      label: const Text('Shortlist'),
+                      icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                      label: const Text('Invite'),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(0, 50),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () async {
@@ -174,14 +246,20 @@ class ApplicationDetailsScreen extends StatelessWidget {
                               applicationId!, 'Rejected');
                         }
                         if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Applicant rejected.'),
+                            backgroundColor: AppColors.error,
+                          ),
+                        );
                         Navigator.pop(context);
                       },
-                      icon: const Icon(Icons.close_rounded),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       label: const Text('Reject'),
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 54),
-                        foregroundColor: AppColors.textDark,
-                        side: const BorderSide(color: AppColors.border),
+                        minimumSize: const Size(0, 50),
+                        foregroundColor: AppColors.error,
+                        side: const BorderSide(color: AppColors.error),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),

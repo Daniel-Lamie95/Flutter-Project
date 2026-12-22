@@ -33,6 +33,8 @@ class AuthService {
     required String location,
     required String email,
     required String password,
+    String phone = '',
+    String linkedin = '',
   }) async {
     final cred = await _auth.createUserWithEmailAndPassword(
       email: email,
@@ -43,6 +45,8 @@ class AuthService {
       'companyName': companyName,
       'location': location,
       'email': email,
+      'phone': phone,
+      'linkedin': linkedin,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }

@@ -1,4 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import '../../core/services/auth_service.dart';
+import '../../core/services/company_service.dart';
+import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import 'company_applications_screen.dart';
@@ -23,11 +27,47 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
   int _currentTab = 0;
   late String _companyName = widget.companyName;
   late String _location = widget.location;
-  String _tagline = 'Innovating for a better tomorrow';
-  String _email = 'google@company.com';
-  String _phone = '+1 (650) 253-0000';
-  String _linkedin = 'linkedin.com/company/google';
-  String _website = 'www.google.com';
+  String _tagline = '';
+  String _email = '';
+  String _phone = '';
+  String _linkedin = '';
+  String _website = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCompanyProfile();
+  }
+
+  Future<void> _loadCompanyProfile() async {
+    try {
+      final data = await CompanyService().getCompanyProfile();
+      if (data == null || !mounted) return;
+      setState(() {
+        if ((data['companyName'] ?? '').toString().isNotEmpty) {
+          _companyName = data['companyName'].toString();
+        }
+        if ((data['email'] ?? '').toString().isNotEmpty) {
+          _email = data['email'].toString();
+        }
+        if ((data['location'] ?? '').toString().isNotEmpty) {
+          _location = data['location'].toString();
+        }
+        if ((data['phone'] ?? '').toString().isNotEmpty) {
+          _phone = data['phone'].toString();
+        }
+        if ((data['linkedin'] ?? '').toString().isNotEmpty) {
+          _linkedin = data['linkedin'].toString();
+        }
+        if ((data['tagline'] ?? '').toString().isNotEmpty) {
+          _tagline = data['tagline'].toString();
+        }
+        if ((data['website'] ?? '').toString().isNotEmpty) {
+          _website = data['website'].toString();
+        }
+      });
+    } catch (_) {}
+  }
 
   Future<void> _editProfile() async {
     final result = await Navigator.push<Map<String, String>>(
@@ -43,13 +83,44 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
       ),
     );
     if (result != null) {
+      final updatedName = result['companyName'] ?? _companyName;
+      final updatedEmail = result['email'] ?? _email;
+      final updatedLocation = result['location'] ?? _location;
+      final updatedPhone = result['phone'] ?? _phone;
+      final updatedLinkedin = result['linkedin'] ?? _linkedin;
+
       setState(() {
-        _companyName = result['companyName'] ?? _companyName;
-        _email = result['email'] ?? _email;
-        _location = result['location'] ?? _location;
-        _phone = result['phone'] ?? _phone;
-        _linkedin = result['linkedin'] ?? _linkedin;
+        _companyName = updatedName;
+        _email = updatedEmail;
+        _location = updatedLocation;
+        _phone = updatedPhone;
+        _linkedin = updatedLinkedin;
       });
+
+      try {
+        await CompanyService().updateCompanyProfile(
+          companyName: updatedName,
+          email: updatedEmail,
+          location: updatedLocation,
+          phone: updatedPhone,
+          linkedin: updatedLinkedin,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Company profile saved to Firestore!'),
+            backgroundColor: AppColors.primary,
+          ),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not save profile: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
     }
   }
 
@@ -59,6 +130,7 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
       _buildHomeBody(),
       const CompanyApplicationsScreen(),
       PostInternshipScreen(
+        companyName: _companyName,
         onPublished: () => setState(() => _currentTab = 1),
       ),
     ];
@@ -163,12 +235,15 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                _companyName,
-                                style: const TextStyle(
-                                  color: AppColors.textDark,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
+                              Flexible(
+                                child: Text(
+                                  _companyName,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.textDark,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 6),
@@ -176,24 +251,25 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
                                   color: AppColors.primary, size: 18),
                             ],
                           ),
-                          Text(
-                            _tagline,
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 13,
+                          if (_tagline.isNotEmpty)
+                            Text(
+                              _tagline,
+                              style: const TextStyle(
+                                color: AppColors.textMuted,
+                                fontSize: 13,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                _infoRow(Icons.mail_outline_rounded, _email),
-                _infoRow(Icons.location_on_outlined, _location),
-                _infoRow(Icons.phone_outlined, _phone),
-                _infoRow(Icons.link_rounded, _linkedin),
-                _infoRow(Icons.language_rounded, _website),
+                if (_email.isNotEmpty) _infoRow(Icons.mail_outline_rounded, _email),
+                if (_location.isNotEmpty) _infoRow(Icons.location_on_outlined, _location),
+                if (_phone.isNotEmpty) _infoRow(Icons.phone_outlined, _phone),
+                if (_linkedin.isNotEmpty) _infoRow(Icons.link_rounded, _linkedin),
+                if (_website.isNotEmpty) _infoRow(Icons.language_rounded, _website),
                 const SizedBox(height: 14),
                 OutlinedButton.icon(
                   onPressed: _editProfile,
@@ -213,24 +289,48 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Stats Row
-          Row(
-            children: [
-              Expanded(
-                child: _statCard(
-                    Icons.work_outline_rounded, '3', 'Total\nInternships'),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _statCard(
-                    Icons.people_outline_rounded, '124', 'Applications'),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _statCard(Icons.check_rounded, '2', 'Active\nInternships',
-                    iconColor: Colors.green),
-              ),
-            ],
+          // Live Stats Row from Firestore
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: InternshipService().streamCompanyInternships(),
+            builder: (context, internSnap) {
+              final internships = internSnap.data?.docs ?? [];
+              final totalInternships = internships.length;
+              final activeInternships = internships
+                  .where((d) => (d.data()['status'] ?? 'open') != 'closed')
+                  .length;
+              final internshipIds = internships.map((d) => d.id).toSet();
+
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: InternshipService().streamAllApplications(),
+                builder: (context, appSnap) {
+                  final apps = appSnap.data?.docs ?? [];
+                  final totalApps = apps
+                      .where((a) =>
+                          internshipIds.contains(a.data()['internshipId']))
+                      .length;
+
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: _statCard(Icons.work_outline_rounded,
+                            '$totalInternships', 'Total\nInternships'),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _statCard(Icons.people_outline_rounded,
+                            '$totalApps', 'Applications'),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _statCard(Icons.check_rounded,
+                            '$activeInternships', 'Active\nInternships',
+                            iconColor: Colors.green),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
           ),
           const SizedBox(height: 18),
 
@@ -260,7 +360,9 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
           ),
           const SizedBox(height: 12),
           ElevatedButton.icon(
-            onPressed: () {
+            onPressed: () async {
+              await AuthService().signOut();
+              if (!context.mounted) return;
               Navigator.pushNamedAndRemoveUntil(context, '/', (r) => false);
             },
             icon: const Icon(Icons.logout_rounded),

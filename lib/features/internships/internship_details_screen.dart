@@ -1,8 +1,7 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../core/models/student_data.dart';
-import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
+import 'apply_internship_screen.dart';
 
 class InternshipDetailsScreen extends StatefulWidget {
   final InternshipItem internship;
@@ -166,28 +165,20 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                   ],
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: () async {
-                      setState(() => item.isApplied = true);
-                      notifyStudentDataChanged();
-                      try {
-                        await InternshipService().applyForInternship(
-                          internshipId: '${item.company}_${item.title}',
-                          internshipTitle: item.title,
-                          company: item.company,
-                          studentName:
-                              FirebaseAuth.instance.currentUser?.email ??
-                                  'Student',
-                        );
-                      } catch (_) {}
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Applied to ${item.company}!'),
-                          backgroundColor: AppColors.primary,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
+                    onPressed: item.isApplied
+                        ? null
+                        : () async {
+                            final applied = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ApplyInternshipScreen(internship: item),
+                              ),
+                            );
+                            if (applied == true && mounted) {
+                              setState(() {});
+                            }
+                          },
                     child: Text(
                       item.isApplied ? 'Applied ✓' : 'Apply for Internship',
                     ),

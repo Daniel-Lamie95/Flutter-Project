@@ -8,11 +8,13 @@ import 'internship_posted_screen.dart';
 class PostInternshipScreen extends StatefulWidget {
   final VoidCallback? onPublished;
   final CompanyInternship? existingInternship;
+  final String companyName;
 
   const PostInternshipScreen({
     super.key,
     this.onPublished,
     this.existingInternship,
+    this.companyName = 'Google',
   });
 
   @override
@@ -46,18 +48,6 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
   Future<void> _publish() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    if (_isEditing) {
-      final item = widget.existingInternship!;
-      item.title = _titleController.text.trim();
-      item.duration = _duration;
-      item.location = _locationController.text.trim();
-      item.field = _fieldController.text.trim();
-      item.description = _descriptionController.text.trim();
-      Navigator.pop(context, true);
-      return;
-    }
-
-    setState(() => _isLoading = true);
     final title = _titleController.text.trim();
     final location = _locationController.text.trim().isEmpty
         ? 'Remote'
@@ -67,11 +57,59 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
         : _fieldController.text.trim();
     final description = _descriptionController.text.trim();
 
+    if (_isEditing) {
+      setState(() => _isLoading = true);
+      final item = widget.existingInternship!;
+      item.title = title;
+      item.duration = _duration;
+      item.location = location;
+      item.field = field;
+      item.description = description;
+      if (item.id != null) {
+        try {
+          await InternshipService().updateInternship(
+            internshipId: item.id!,
+            title: title,
+            duration: _duration,
+            location: location,
+            field: field,
+            description: description,
+          );
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                  content: Text('Error updating: $e'),
+                  backgroundColor: AppColors.error),
+            );
+          }
+        }
+      }
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      Navigator.pop(context, true);
+      return;
+    }
+
+    setState(() => _isLoading = true);
+    String? createdId;
+    try {
+      createdId = await InternshipService().postInternship(
+        title: title,
+        company: widget.companyName,
+        duration: _duration,
+        location: location,
+        field: field,
+        description: description,
+      );
+    } catch (_) {}
+
     mockCompanyInternships.insert(
       0,
       CompanyInternship(
+        id: createdId,
         title: title,
-        company: 'Google',
+        company: widget.companyName,
         logoAsset: 'Skills/google_logo.jpg',
         duration: _duration,
         location: location,
@@ -83,7 +121,7 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
     mockInternships.insert(
       0,
       InternshipItem(
-        company: 'Google',
+        company: widget.companyName,
         logoAsset: 'Skills/google_logo.jpg',
         title: title,
         type: location.toLowerCase().contains('on-site') ? 'On-site' : 'Remote',
@@ -99,17 +137,6 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
       ),
     );
 
-    try {
-      await InternshipService().postInternship(
-        title: title,
-        company: 'Google',
-        duration: _duration,
-        location: location,
-        field: field,
-        description: description,
-      );
-    } catch (_) {}
-
     if (!mounted) return;
     setState(() => _isLoading = false);
     _titleController.clear();
@@ -122,6 +149,27 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
         builder: (_) => InternshipPostedScreen(onDone: widget.onPublished),
       ),
     );
+  }
+
+  Future<void> _closeInternship() async {
+    final item = widget.existingInternship;
+    if (item == null) return;
+    setState(() => _isLoading = true);
+    item.status = 'closed';
+    if (item.id != null) {
+      try {
+        await InternshipService().closeInternship(item.id!);
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Internship closed (applications preserved).'),
+        backgroundColor: AppColors.primary,
+      ),
+    );
+    Navigator.pop(context, true);
   }
 
   @override
@@ -232,6 +280,22 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
                   ? const CircularProgressIndicator(color: Colors.white)
                   : Text(_isEditing ? 'Save Changes' : 'Publish Internship'),
             ),
+            if (_isEditing && widget.existingInternship?.status != 'closed') ...[
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                onPressed: _isLoading ? null : _closeInternship,
+                icon: const Icon(Icons.lock_outline_rounded),
+                label: const Text('Close Internship'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 48),
+                  backgroundColor: AppColors.error,
+                  foregroundColor: AppColors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ],
             if (!_isEditing) ...[
               const SizedBox(height: 10),
               OutlinedButton(

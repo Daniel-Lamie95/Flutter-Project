@@ -12,6 +12,7 @@ import '../../core/widgets/app_card.dart';
 import '../applications/student_applications_screen.dart';
 import '../courses/course_player_screen.dart';
 import '../courses/courses_screen.dart';
+import '../internships/apply_internship_screen.dart';
 import '../internships/internship_details_screen.dart';
 import '../internships/internships_screen.dart';
 import '../profile/student_profile_screen.dart';
@@ -529,25 +530,14 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               Expanded(
                 child: ElevatedButton(
                   onPressed: () async {
-                    setState(() => item.isApplied = true);
-                    notifyStudentDataChanged();
-                    try {
-                      await InternshipService().applyForInternship(
-                        internshipId: '${item.company}_${item.title}',
-                        internshipTitle: item.title,
-                        company: item.company,
-                        studentName:
-                            FirebaseAuth.instance.currentUser?.email ??
-                            studentService.getCurrentStudentId(),
-                      );
-                    } catch (_) {}
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Applied to ${item.company}!'),
-                        backgroundColor: AppColors.primary,
+                    final applied = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            ApplyInternshipScreen(internship: item),
                       ),
                     );
+                    if (applied == true && mounted) setState(() {});
                   },
                   style: ElevatedButton.styleFrom(
                     minimumSize: const Size(0, 42),

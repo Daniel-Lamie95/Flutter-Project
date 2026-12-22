@@ -40,6 +40,8 @@ class _CompanyRegisterScreenState extends State<CompanyRegisterScreen> {
         location: _locationController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
+        phone: _phoneController.text.trim(),
+        linkedin: _linkedinController.text.trim(),
       );
       if (!mounted) return;
       Navigator.pushReplacementNamed(
