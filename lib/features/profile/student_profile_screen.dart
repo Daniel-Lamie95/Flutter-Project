@@ -1,35 +1,83 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:launchpathprojectfinal/core/models/student.dart';
+import 'package:launchpathprojectfinal/core/services/student_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import 'edit_student_profile_screen.dart';
 
 class StudentProfileScreen extends StatefulWidget {
-  final String studentName;
+  
 
-  const StudentProfileScreen({super.key, this.studentName = 'Mina'});
+  const StudentProfileScreen({super.key});
 
   @override
   State<StudentProfileScreen> createState() => _StudentProfileScreenState();
 }
 
 class _StudentProfileScreenState extends State<StudentProfileScreen> {
-  
-  late String _fullName = widget.studentName;
-  String _email = 'mina@example.com';
-  String _phone = '+20 010 1234 5678';
-  String _university = 'AASTMT';
-  String _major = 'Computer Science';
-  String _location = 'Cairo, Egypt';
-  String? _cvName = 'Mina_CV.pdf';
-  final List<String> _skills = [
-    'Python',
-    'C++',
-    'React',
-    'Flutter',
-    'DSA',
-    'Problem Solving',
-  ];
+
+  final StudentService studentService = StudentService();
+
+  Student? _student;
+  bool _isLoading = true;
+  String? _loadError;
+  final _cvUrlController = TextEditingController();
+  bool _isEditingCvUrl = false;
+  bool _isSavingCvUrl = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStudentProfile();
+  }
+
+  Future<void> _loadStudentProfile() async {
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
+
+    try {
+      final student = await studentService.getStudentProfile(
+        id: studentService.getCurrentStudentId(),
+      );
+      if (!mounted) return;
+
+      setState(() {
+        _student = student;
+        _cvUrlController.text = student.cvUrl ?? '';
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = 'Could not load profile: $error';
+        _isLoading = false;
+      });
+    }
+  }
+
+  String _profileValue(String? value, String fallback) {
+    final trimmedValue = value?.trim();
+    return trimmedValue == null || trimmedValue.isEmpty
+        ? fallback
+        : trimmedValue;
+  }
+
+  String get _fullName => _profileValue(_student?.name, 'Student');
+  String get _email => _profileValue(_student?.email, 'No email provided');
+  String get _phone => _profileValue(_student?.phone, 'Not provided');
+  String get _university => _profileValue(_student?.university, 'Not provided');
+  String get _major => _profileValue(_student?.major, 'Not provided');
+  String get _location => _profileValue(_student?.location, 'Not provided');
+  String get _cvUrl => _student?.cvUrl?.trim() ?? '';
+
+  @override
+  void dispose() {
+    _cvUrlController.dispose();
+    super.dispose();
+  }
 
   Future<void> _editDetails() async {
     final result = await Navigator.push<Map<String, String>>(
@@ -44,39 +92,38 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       ),
     );
     if (result != null) {
-      setState(() {
-        _fullName = result['fullName'] ?? _fullName;
-        _university = result['university'] ?? _university;
-        _major = result['major'] ?? _major;
-        _location = result['location'] ?? _location;
-      });
+      await _loadStudentProfile();
     }
   }
 
-  void _addSkill() {
-    final skillCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Add Skill'),
-        content: TextField(
-          controller: skillCtrl,
-          decoration: const InputDecoration(hintText: 'e.g. Firebase'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () {
-              if (skillCtrl.text.trim().isNotEmpty) {
-                setState(() => _skills.add(skillCtrl.text.trim()));
-              }
-              Navigator.pop(context);
-            },
-            child: const Text('Add'),
-          ),
-        ],
-      ),
-    );
+  Future<void> _saveCvUrl() async {
+    final student = _student;
+    if (student == null) return;
+
+    final cvUrl = _cvUrlController.text.trim();
+    setState(() => _isSavingCvUrl = true);
+    try {
+      await studentService.updateStudentCvUrl(cvUrl);
+
+      if (!mounted) return;
+      setState(() {
+        _student = Student.fromMap(
+          uid: student.uid,
+          data: {...student.toProfileMap(), 'cvUrl': cvUrl},
+        );
+        _isEditingCvUrl = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('CV link saved.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save CV link: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSavingCvUrl = false);
+    }
   }
 
   @override
@@ -86,7 +133,32 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       children: [
         Image.asset('Skills/light_bg.jpg', fit: BoxFit.cover),
         SafeArea(
-          child: SingleChildScrollView(
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _loadError != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _loadError!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: AppColors.error),
+                            ),
+                            const SizedBox(height: 12),
+                            TextButton(
+                              onPressed: _loadStudentProfile,
+                              child: const Text('Try again'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : _student == null
+                      ? const Center(child: Text('Student profile unavailable.'))
+                      : SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,135 +309,126 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  if (_cvName != null)
-                    Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          alignment: Alignment.center,
-                          child: const Text(
-                            'PDF',
-                            style: TextStyle(
-                              color: AppColors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(_cvName!,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textDark)),
-                              const Text('Updated: Dec 1, 2026 • 1.2 MB',
-                                  style: TextStyle(
-                                      color: AppColors.textMuted,
-                                      fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('Viewing $_cvName')),
-                            );
-                          },
-                          icon: const Icon(Icons.visibility_outlined,
-                              color: AppColors.primary),
-                        ),
-                        IconButton(
-                          onPressed: () => setState(() => _cvName = null),
-                          icon: const Icon(Icons.delete_outline_rounded,
-                              color: AppColors.error),
-                        ),
-                      ],
-                    )
-                  else
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        'No CV uploaded yet. Upload your CV to attach it when applying.',
-                        style: TextStyle(color: AppColors.textMuted),
+                  if (_isEditingCvUrl) ...[
+                    TextFormField(
+                      controller: _cvUrlController,
+                      keyboardType: TextInputType.url,
+                      maxLines: 1,
+                      decoration: const InputDecoration(
+                        hintText: 'Paste your Google Drive CV link',
+                        prefixIcon: Icon(Icons.link_rounded),
                       ),
                     ),
-                  const SizedBox(height: 12),
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() => _cvName = 'Mina_Updated_CV.pdf');
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('CV uploaded! It will be attached to applications.'),
-                          backgroundColor: AppColors.primary,
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _isSavingCvUrl
+                                ? null
+                                : () => setState(() {
+                                      _isEditingCvUrl = false;
+                                      _cvUrlController.text = _cvUrl;
+                                    }),
+                            child: const Text('Cancel'),
+                          ),
                         ),
-                      );
-                    },
-                    icon: const Icon(Icons.cloud_upload_outlined),
-                    label: Text(_cvName == null ? 'Upload CV' : 'Replace CV'),
-                    style: ElevatedButton.styleFrom(
-                      minimumSize: const Size(double.infinity, 44),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: _isSavingCvUrl ? null : _saveCvUrl,
+                            child: _isSavingCvUrl
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Accept'),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                  ] else ...[
+                    if (_cvUrl.isNotEmpty)
+                      Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Text(
+                              'CV',
+                              style: TextStyle(
+                                color: AppColors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Google Drive CV',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textDark,
+                                  ),
+                                ),
+                                Text(
+                                  _cvUrl,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    else
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          'No CV link saved yet.',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _isSavingCvUrl
+                          ? null
+                          : () {
+                              setState(() {
+                                _cvUrlController.text = _cvUrl;
+                                _isEditingCvUrl = true;
+                              });
+                            },
+                      icon: const Icon(Icons.link_rounded),
+                      label: Text(
+                        _cvUrl.isEmpty ? 'Upload CV link' : 'Change CV link',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 44),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: 14),
 
-            // Skills
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.star_rounded,
-                              color: AppColors.primary, size: 20),
-                          SizedBox(width: 8),
-                          Text(
-                            'Skills',
-                            style: TextStyle(
-                              color: AppColors.textDark,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                      TextButton.icon(
-                        onPressed: _addSkill,
-                        icon: const Icon(Icons.edit_outlined, size: 16),
-                        label: const Text('Edit'),
-                      ),
-                    ],
-                  ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: _skills
-                        .map(
-                          (s) => Chip(
-                            label: Text(s, style: const TextStyle(fontSize: 12.5)),
-                            backgroundColor: AppColors.lavenderBg,
-                            side: BorderSide.none,
-                            onDeleted: () => setState(() => _skills.remove(s)),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ],
-              ),
-            ),
             const SizedBox(height: 18),
             ElevatedButton.icon(
               onPressed: () {

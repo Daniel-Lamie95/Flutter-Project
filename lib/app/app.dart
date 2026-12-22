@@ -27,7 +27,6 @@ class LaunchPathApp extends StatelessWidget {
         '/student-home': (context) {
           final name = ModalRoute.of(context)?.settings.arguments as String?;
           return StudentHomeScreen(
-            studentName: (name != null && name.isNotEmpty) ? name : 'Mina',
           );
         },
         '/company-home': (context) {

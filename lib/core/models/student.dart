@@ -8,7 +8,6 @@ class Student {
   final String location;
   final String phone;
   final String bio;
-  final List<String> skills;
   final String? photoUrl;
   final String? cvUrl;
 
@@ -22,17 +21,14 @@ class Student {
     this.location = '',
     this.phone = '',
     this.bio = '',
-    List<String> skills = const [],
     this.photoUrl,
     this.cvUrl,
-  }) : skills = List.unmodifiable(skills);
+  });
 
   factory Student.fromMap({
     required String uid,
     required Map<String, dynamic> data,
   }) {
-    final rawSkills = data['skills'];
-
     return Student(
       uid: uid,
       name: (data['name'] ?? '').toString(),
@@ -43,7 +39,6 @@ class Student {
       location: (data['location'] ?? '').toString(),
       phone: (data['phone'] ?? '').toString(),
       bio: (data['bio'] ?? '').toString(),
-      skills: rawSkills is List ? rawSkills.whereType<String>().toList() : const [],
       photoUrl: data['photoUrl'] as String?,
       cvUrl: data['cvUrl'] as String?,
     );
@@ -58,7 +53,6 @@ class Student {
         'location': location,
         'phone': phone,
         'bio': bio,
-        'skills': skills,
         'photoUrl': photoUrl,
         'cvUrl': cvUrl,
       };

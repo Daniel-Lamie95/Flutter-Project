@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/services/student_service.dart';
 
 class EditStudentProfileScreen extends StatefulWidget {
   final String fullName;
@@ -25,6 +26,7 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
   late final _locationCtrl = TextEditingController(text: widget.location);
   late String _university = widget.university;
   late String _major = widget.major;
+  bool _isSaving = false;
 
   final _universities = const ['AASTMT', 'Cairo University', 'AUC', 'GUC'];
   final _majors = const [
@@ -33,6 +35,39 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
     'Data Science',
     'Business',
   ];
+
+  Future<void> _saveProfile() async {
+    setState(() => _isSaving = true);
+
+    try {
+      final name = _nameCtrl.text.trim();
+      final location = _locationCtrl.text.trim();
+
+      await StudentService().updateStudentProfile(
+        name: name,
+        university: _university,
+        major: _major,
+        location: location,
+      );
+
+      if (!mounted) return;
+      Navigator.pop(context, {
+        'fullName': name,
+        'university': _university,
+        'major': _major,
+        'location': location,
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save profile: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  
 
   @override
   void dispose() {
@@ -144,15 +179,14 @@ class _EditStudentProfileScreenState extends State<EditStudentProfileScreen> {
                   TextField(controller: _locationCtrl),
                   const SizedBox(height: 28),
                   ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context, {
-                        'fullName': _nameCtrl.text.trim(),
-                        'university': _university,
-                        'major': _major,
-                        'location': _locationCtrl.text.trim(),
-                      });
-                    },
-                    child: const Text('Save Changes'),
+                    onPressed: _isSaving ? null : _saveProfile,
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Save Changes'),
                   ),
                 ],
               ),

@@ -1,7 +1,7 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:launchpathprojectfinal/core/models/student.dart';
+import 'package:launchpathprojectfinal/core/services/student_service.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import '../../core/models/student_data.dart';
 import '../../core/services/internship_service.dart';
@@ -13,12 +13,10 @@ import '../courses/courses_screen.dart';
 import '../internships/internship_details_screen.dart';
 import '../internships/internships_screen.dart';
 import '../profile/student_profile_screen.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 class StudentHomeScreen extends StatefulWidget {
-  final String studentName;
 
-  const StudentHomeScreen({super.key, this.studentName = 'Mina'});
+  const StudentHomeScreen({super.key});
 
   @override
   State<StudentHomeScreen> createState() => _StudentHomeScreenState();
@@ -28,20 +26,51 @@ class StudentHomeScreen extends StatefulWidget {
 class _StudentHomeScreenState extends State<StudentHomeScreen> {
   int _currentTab = 0;
 
-  // data[index].data()['name']
-  List<QueryDocumentSnapshot> studentData = [];
-  // List for applications, courses, and internships can be added here if needed
+  final StudentService studentService = StudentService();
+
+  Student? _student;
+  bool _isLoading = true;
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadStudentData();
+  }
 
   Future<void> _loadStudentData() async {
-    final querySnapshot = 
-      await FirebaseFirestore.instance
-        .collection('users')
-        .where('id', isEqualTo: FirebaseAuth.instance.currentUser!.uid).get();
-
     setState(() {
-      studentData = querySnapshot.docs;
+      _isLoading = true;
+      _loadError = null;
     });
-      }
+
+    try{
+      final student = await studentService.getStudentProfile(
+        id: studentService.getCurrentStudentId(),
+      );
+      if (!mounted) return;
+
+      setState(() {
+        _student = student;
+        _isLoading = false;
+      });
+
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = 'Could not load student profile: $error';
+        _isLoading = false;
+      });
+    }
+  }
+
+  String get _studentGreetingName {
+    final name = _student?.name.trim();
+    if (name == null || name.isEmpty) return 'there';
+    return '${name[0].toUpperCase()}${name.substring(1)}';
+  }
+
+
       
   @override
   Widget build(BuildContext context) {
@@ -53,7 +82,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           const InternshipsScreen(),
           const CoursesScreen(),
           const StudentApplicationsScreen(),
-          StudentProfileScreen(studentName: widget.studentName),
+          const StudentProfileScreen(),
         ];
 
         return Scaffold(
@@ -209,14 +238,38 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(
-            'Hello, ${widget.studentName.isEmpty ? 'Mina' : widget.studentName[0].toUpperCase() + widget.studentName.substring(1)}!',
-            style: const TextStyle(
-              color: AppColors.textDark,
-              fontSize: 26,
-              fontWeight: FontWeight.w800,
+          if (_isLoading)
+            const Text(
+              'Loading profile...',
+              style: TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 16,
+              ),
+            )
+          else if (_loadError != null)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _loadError!,
+                    style: const TextStyle(color: AppColors.error),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _loadStudentData,
+                  child: const Text('Retry'),
+                ),
+              ],
+            )
+          else
+            Text(
+              'Hello, $_studentGreetingName!',
+              style: const TextStyle(
+                color: AppColors.textDark,
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+              ),
             ),
-          ),
           const SizedBox(height: 4),
           const Text(
             "Keep going! You're on track.",
@@ -467,7 +520,8 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                         company: item.company,
                         studentName:
                             FirebaseAuth.instance.currentUser?.email ??
-                                widget.studentName,
+                            studentService.getCurrentStudentId(),
+                                
                       );
                     } catch (_) {}
                     if (!context.mounted) return;

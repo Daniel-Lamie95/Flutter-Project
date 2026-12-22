@@ -1,6 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:launchpathprojectfinal/core/services/student_service.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
@@ -14,6 +14,8 @@ class StudentApplicationsScreen extends StatefulWidget {
 }
 
 class _StudentApplicationsScreenState extends State<StudentApplicationsScreen> {
+
+  final StudentService studentService = StudentService();
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _applicationsData = [];
   bool _isLoading = true;
   String? _loadError;
@@ -25,30 +27,20 @@ class _StudentApplicationsScreenState extends State<StudentApplicationsScreen> {
   }
 
   Future<void> _loadApplicationsData() async {
-    final studentId = FirebaseAuth.instance.currentUser?.uid;
-    if (studentId == null) {
-      if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _loadError = 'Please sign in to view your applications.';
-      });
-      return;
-    }
-
     setState(() {
       _isLoading = true;
       _loadError = null;
     });
+
     try {
-      final querySnapshot = await FirebaseFirestore.instance
-          .collection('applications')
-          .where('studentId', isEqualTo: studentId)
-          .get();
+      final applications = await studentService.loadStudentApplications();
       if (!mounted) return;
+
       setState(() {
-        _applicationsData = querySnapshot.docs;
+        _applicationsData = applications;
         _isLoading = false;
       });
+
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -57,6 +49,8 @@ class _StudentApplicationsScreenState extends State<StudentApplicationsScreen> {
       });
     }
   }
+
+  
 
   Color _statusColor(String status) {
     switch (status.toLowerCase()) {
