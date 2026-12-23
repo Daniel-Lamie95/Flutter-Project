@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:launchpathprojectfinal/core/models/internship.dart';
 import 'package:launchpathprojectfinal/core/models/student.dart';
@@ -30,6 +31,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   final StudentService studentService = StudentService();
   final InternshipService _internshipService = InternshipService();
   late final _internshipStream = _internshipService.streamInternships();
+  late final _myApplicationsStream = _internshipService.streamMyApplications();
 
   Student? _student;
   bool _isLoading = true;
@@ -150,62 +152,157 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
   void _showNotifications() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text(
-              'Notifications',
-              style: TextStyle(
-                color: AppColors.textDark,
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * 0.65,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Notifications',
+                style: TextStyle(
+                  color: AppColors.textDark,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
-            ),
-            SizedBox(height: 14),
-            ListTile(
-              //mock data
-              leading: CircleAvatar(
-                backgroundColor: Color(0xFFE8F5E9),
-                child: Icon(Icons.check_circle_rounded, color: Colors.green),
+              const SizedBox(height: 14),
+              Expanded(
+                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: _myApplicationsStream,
+                  builder: (context, snapshot) {
+                    if (snapshot.hasError) {
+                      return const Center(
+                        child: Text(
+                          'Could not load application updates. Please try again.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      );
+                    }
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    final applications = snapshot.data!.docs.toList()
+                      ..sort((a, b) {
+                        final aDate =
+                            (a.data()['updatedAt'] as Timestamp?) ??
+                            (a.data()['appliedAt'] as Timestamp?);
+                        final bDate =
+                            (b.data()['updatedAt'] as Timestamp?) ??
+                            (b.data()['appliedAt'] as Timestamp?);
+                        if (aDate == null) return bDate == null ? 0 : 1;
+                        if (bDate == null) return -1;
+                        return bDate.compareTo(aDate);
+                      });
+
+                    if (applications.isEmpty) {
+                      return const Center(
+                        child: Text(
+                          'Updates about your internship applications will appear here.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      itemCount: applications.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final application = applications[index].data();
+                        final status =
+                            application['status'] as String? ?? 'Pending';
+                        final company =
+                            application['company'] as String? ?? 'Company';
+                        final title =
+                            application['internshipTitle'] as String? ??
+                            'Internship';
+                        final updatedAt =
+                            (application['updatedAt'] as Timestamp?) ??
+                            (application['appliedAt'] as Timestamp?);
+                        final statusColor = _applicationStatusColor(status);
+
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            backgroundColor: statusColor.withValues(
+                              alpha: 0.12,
+                            ),
+                            child: Icon(
+                              _applicationStatusIcon(status),
+                              color: statusColor,
+                            ),
+                          ),
+                          title: Text(
+                            'Application $status',
+                            style: const TextStyle(
+                              color: AppColors.textDark,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '$company • $title'
+                            '${updatedAt == null ? '' : '\nUpdated ${_formatNotificationDate(updatedAt)}'}',
+                          ),
+                          isThreeLine: updatedAt != null,
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            setState(() => _currentTab = 3);
+                          },
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
-              title: Text(
-                'You got accepted!',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text('Google • Software Engineering Intern • 2h ago'),
-            ),
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: AppColors.lavenderBg,
-                child: Icon(Icons.visibility_rounded, color: AppColors.primary),
-              ),
-              title: Text(
-                'Application Under Review',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text('Microsoft • Data Science Intern • 1d ago'),
-            ),
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: AppColors.lavenderBg,
-                child: Icon(Icons.menu_book_rounded, color: AppColors.primary),
-              ),
-              title: Text(
-                'Keep learning!',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-              subtitle: Text('You are 70% through Python for Beginners'),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Color _applicationStatusColor(String status) {
+    switch (status.toLowerCase()) {
+      case 'accepted':
+      case 'shortlisted':
+        return Colors.green;
+      case 'rejected':
+        return AppColors.error;
+      case 'under review':
+      case 'invited':
+        return Colors.orange;
+      default:
+        return AppColors.primary;
+    }
+  }
+
+  IconData _applicationStatusIcon(String status) {
+    switch (status.toLowerCase()) {
+      case 'accepted':
+      case 'shortlisted':
+        return Icons.check_circle_rounded;
+      case 'rejected':
+        return Icons.cancel_rounded;
+      case 'under review':
+        return Icons.visibility_rounded;
+      case 'invited':
+        return Icons.mail_outline_rounded;
+      default:
+        return Icons.notifications_active_outlined;
+    }
+  }
+
+  String _formatNotificationDate(Timestamp timestamp) {
+    final date = timestamp.toDate();
+    return '${date.day}/${date.month}/${date.year}';
   }
 
   Widget _buildHomeBody() {
