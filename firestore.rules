@@ -56,7 +56,7 @@ service cloud.firestore {
       allow update: if hasRole('company')
         && resource.data.companyId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
-        && request.resource.data.status in ['Pending', 'Under Review', 'Shortlisted', 'Accepted', 'Rejected'];
+        && request.resource.data.status in ['Pending', 'Under Review', 'Shortlisted', 'Invited', 'Accepted', 'Rejected'];
       allow delete: if false;
     }
   }

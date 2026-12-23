@@ -230,6 +230,7 @@ class InternshipService {
       'Pending',
       'Under Review',
       'Shortlisted',
+      'Invited',
       'Accepted',
       'Rejected',
     };
