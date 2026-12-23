@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/company_data.dart';
@@ -22,24 +23,74 @@ class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Applications',
-            style: TextStyle(
-              color: AppColors.textDark,
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const Text(
-            'All applications across your internships',
-            style: TextStyle(color: AppColors.textMuted, fontSize: 14),
-          ),
-          const SizedBox(height: 16),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: InternshipService().streamCompanyInternships(),
+      builder: (context, internSnap) {
+        final firestoreInternships = (internSnap.data?.docs ?? []).map((doc) {
+          final d = doc.data();
+          return CompanyInternship(
+            id: doc.id,
+            title: (d['title'] ?? 'Internship').toString(),
+            company: (d['company'] ?? 'Company').toString(),
+            logoAsset: 'Skills/google_logo.jpg',
+            duration: (d['duration'] ?? '3 Months').toString(),
+            location: (d['location'] ?? 'Remote').toString(),
+            field: (d['field'] ?? 'Software Engineering').toString(),
+            description: (d['description'] ?? '').toString(),
+            status: (d['status'] ?? 'open').toString(),
+            applicantsCount: 0,
+          );
+        }).toList();
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: InternshipService().streamAllApplications(),
+          builder: (context, appSnap) {
+            final appDocs = appSnap.data?.docs ?? [];
+            for (final item in firestoreInternships) {
+              item.applicantsCount = appDocs
+                  .where((a) => a.data()['internshipId'] == item.id)
+                  .length;
+            }
+
+            final allInternships = firestoreInternships.isNotEmpty
+                ? firestoreInternships
+                : mockCompanyInternships;
+            final totalApplications = firestoreInternships.isNotEmpty
+                ? firestoreInternships.fold<int>(
+                    0, (sum, i) => sum + i.applicantsCount)
+                : mockCompanyInternships.fold<int>(
+                    0, (sum, i) => sum + i.applicantsCount);
+
+            final filtered = _searchQuery.isEmpty
+                ? allInternships
+                : allInternships
+                    .where((i) =>
+                        i.title
+                            .toLowerCase()
+                            .contains(_searchQuery.toLowerCase()) ||
+                        i.company
+                            .toLowerCase()
+                            .contains(_searchQuery.toLowerCase()))
+                    .toList();
+
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Applications',
+                    style: TextStyle(
+                      color: AppColors.textDark,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Text(
+                    'All applications across your internships',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 14),
+                  ),
+                  const SizedBox(height: 16),
 
           // Total Applications Banner
           Container(
@@ -89,24 +140,24 @@ class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
           ),
           const SizedBox(height: 14),
 
-          TextField(
-            onChanged: (val) => setState(() => _searchQuery = val),
-            decoration: InputDecoration(
-              hintText: 'Search internships...',
-              prefixIcon: const Icon(Icons.search_rounded),
-              filled: true,
-              fillColor: AppColors.lavenderBg,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
+                  TextField(
+                    onChanged: (val) => setState(() => _searchQuery = val),
+                    decoration: InputDecoration(
+                      hintText: 'Search internships...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: AppColors.lavenderBg,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
 
           Expanded(
             child: StreamBuilder<List<Internship>>(

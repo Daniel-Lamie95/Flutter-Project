@@ -7,6 +7,7 @@ class CompanyInternship {
   String location;
   String field;
   String description;
+  String status;
   int applicantsCount;
 
   CompanyInternship({
@@ -18,6 +19,7 @@ class CompanyInternship {
     this.location = 'Remote',
     this.field = 'Software Engineering',
     this.description = '',
+    this.status = 'open',
     required this.applicantsCount,
   });
 }
@@ -29,6 +31,8 @@ class ApplicantItem {
   final String appliedFor;
   final String appliedOn;
   final String bio;
+  final String whyJoin;
+  final String? cvUrl;
   final List<String> skills;
 
   const ApplicantItem({
@@ -38,6 +42,8 @@ class ApplicantItem {
     required this.appliedFor,
     required this.appliedOn,
     required this.bio,
+    this.whyJoin = '',
+    this.cvUrl,
     required this.skills,
   });
 }

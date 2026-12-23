@@ -12,6 +12,7 @@ import '../../core/widgets/app_card.dart';
 import '../applications/student_applications_screen.dart';
 import '../courses/course_player_screen.dart';
 import '../courses/courses_screen.dart';
+import '../internships/apply_internship_screen.dart';
 import '../internships/internship_details_screen.dart';
 import '../internships/internships_screen.dart';
 import '../profile/student_profile_screen.dart';
