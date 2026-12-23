@@ -4,6 +4,7 @@ final ValueNotifier<int> studentDataVersion = ValueNotifier<int>(0);
 void notifyStudentDataChanged() => studentDataVersion.value++;
 
 class InternshipItem {
+  final String id;
   final String company;
   final String logoAsset;
   final String title;
@@ -17,6 +18,7 @@ class InternshipItem {
   String status;
 
   InternshipItem({
+    this.id = '',
     required this.company,
     required this.logoAsset,
     required this.title,

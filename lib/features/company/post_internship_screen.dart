@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+
 import '../../core/models/company_data.dart';
-import '../../core/models/student_data.dart';
 import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
 import 'internship_posted_screen.dart';
@@ -21,14 +21,18 @@ class PostInternshipScreen extends StatefulWidget {
 
 class _PostInternshipScreenState extends State<PostInternshipScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final _titleController =
-      TextEditingController(text: widget.existingInternship?.title ?? '');
-  late final _locationController =
-      TextEditingController(text: widget.existingInternship?.location ?? '');
-  late final _fieldController =
-      TextEditingController(text: widget.existingInternship?.field ?? '');
-  late final _descriptionController =
-      TextEditingController(text: widget.existingInternship?.description ?? '');
+  late final _titleController = TextEditingController(
+    text: widget.existingInternship?.title ?? '',
+  );
+  late final _locationController = TextEditingController(
+    text: widget.existingInternship?.location ?? '',
+  );
+  late final _fieldController = TextEditingController(
+    text: widget.existingInternship?.field ?? '',
+  );
+  late final _descriptionController = TextEditingController(
+    text: widget.existingInternship?.description ?? '',
+  );
   late String _duration = widget.existingInternship?.duration ?? '3 Months';
   bool _isLoading = false;
 
@@ -45,30 +49,6 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
 
   Future<void> _publish() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-
-    if (_isEditing) {
-      final item = widget.existingInternship!;
-      item.title = _titleController.text.trim();
-      item.duration = _duration;
-      item.location = _locationController.text.trim();
-      item.field = _fieldController.text.trim();
-      item.description = _descriptionController.text.trim();
-      if (item.id.isNotEmpty) {
-        await InternshipService().updateInternship(
-          internshipId: item.id,
-          updates: {
-            'title': item.title,
-            'duration': item.duration,
-            'location': item.location,
-            'field': item.field,
-            'description': item.description,
-          },
-        );
-      }
-      Navigator.pop(context, true);
-      return;
-    }
-
     setState(() => _isLoading = true);
     final title = _titleController.text.trim();
     final location = _locationController.text.trim().isEmpty
@@ -80,9 +60,33 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
     final description = _descriptionController.text.trim();
 
     try {
-      final internshipId = await InternshipService().postInternship(
+      final service = InternshipService();
+      if (_isEditing) {
+        final item = widget.existingInternship!;
+        if (item.id.isEmpty) {
+          throw StateError(
+            'This internship cannot be edited because it has no ID.',
+          );
+        }
+        await service.updateInternship(
+          internshipId: item.id,
+          title: title,
+          duration: _duration,
+          location: location,
+          field: field,
+          description: description,
+        );
+        item.title = title;
+        item.duration = _duration;
+        item.location = location;
+        item.field = field;
+        item.description = description;
+        if (mounted) Navigator.pop(context, true);
+        return;
+      }
+
+      await service.postInternship(
         title: title,
-        company: 'Google',
         duration: _duration,
         location: location,
         field: field,
@@ -90,34 +94,26 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
         qualifications: const ["Currently pursuing a Bachelor's degree"],
         skills: const ['Strong fundamentals in the field'],
       );
-      mockCompanyInternships.insert(
-        0,
-        CompanyInternship(
-          id: internshipId,
-          title: title,
-          company: 'Google',
-          logoAsset: 'Skills/google_logo.jpg',
-          duration: _duration,
-          location: location,
-          field: field,
-          description: description,
-          applicantsCount: 0,
+      if (!mounted) return;
+      _titleController.clear();
+      _locationController.clear();
+      _fieldController.clear();
+      _descriptionController.clear();
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => InternshipPostedScreen(onDone: widget.onPublished),
         ),
       );
-    } catch (_) {}
-
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-    _titleController.clear();
-    _locationController.clear();
-    _fieldController.clear();
-    _descriptionController.clear();
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => InternshipPostedScreen(onDone: widget.onPublished),
-      ),
-    );
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString().replaceFirst('Bad state: ', '');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: AppColors.error),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -134,7 +130,10 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
                 if (_isEditing)
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 20,
+                    ),
                   ),
                 Text(
                   _isEditing ? 'Edit Internship' : 'Post Internship',
@@ -157,7 +156,11 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
               ),
               child: const Column(
                 children: [
-                  Icon(Icons.image_outlined, color: AppColors.primary, size: 30),
+                  Icon(
+                    Icons.image_outlined,
+                    color: AppColors.primary,
+                    size: 30,
+                  ),
                   SizedBox(height: 6),
                   Text(
                     'Add Internship Image',
@@ -185,16 +188,18 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              initialValue: const ['2 Months', '3 Months', '6 Months']
-                      .contains(_duration)
+              initialValue:
+                  const ['2 Months', '3 Months', '6 Months'].contains(_duration)
                   ? _duration
                   : '3 Months',
               decoration: const InputDecoration(
                 prefixIcon: Icon(Icons.access_time_rounded),
               ),
-              items: const ['2 Months', '3 Months', '6 Months']
-                  .map((d) => DropdownMenuItem(value: d, child: Text(d)))
-                  .toList(),
+              items: const [
+                '2 Months',
+                '3 Months',
+                '6 Months',
+              ].map((d) => DropdownMenuItem(value: d, child: Text(d))).toList(),
               onChanged: (val) => setState(() => _duration = val ?? '3 Months'),
             ),
             const SizedBox(height: 12),

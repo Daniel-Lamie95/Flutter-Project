@@ -1,5 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
 import '../../core/models/student_data.dart';
 import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -44,34 +44,40 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                 ),
               ),
               child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                          color: AppColors.white, size: 20),
-                    ),
-                    IconButton(
-                      onPressed: () {
-                        setState(() => item.isSaved = !item.isSaved);
-                        notifyStudentDataChanged();
-                      },
-                      icon: Icon(
-                        item.isSaved
-                            ? Icons.bookmark_rounded
-                            : Icons.bookmark_border_rounded,
-                        color: AppColors.white,
-                        size: 26,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          color: AppColors.white,
+                          size: 20,
+                        ),
                       ),
-                    ),
-                  ],
+                      IconButton(
+                        onPressed: () {
+                          setState(() => item.isSaved = !item.isSaved);
+                          notifyStudentDataChanged();
+                        },
+                        icon: Icon(
+                          item.isSaved
+                              ? Icons.bookmark_rounded
+                              : Icons.bookmark_border_rounded,
+                          color: AppColors.white,
+                          size: 26,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             ),
           ),
 
@@ -111,8 +117,11 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      const Icon(Icons.verified_rounded,
-                          color: AppColors.primary, size: 18),
+                      const Icon(
+                        Icons.verified_rounded,
+                        color: AppColors.primary,
+                        size: 18,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -147,8 +156,11 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.check_circle_rounded,
-                            color: Colors.green, size: 20),
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: Colors.green,
+                          size: 20,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -170,11 +182,6 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                       try {
                         await InternshipService().applyForInternship(
                           internshipId: item.id,
-                          internshipTitle: item.title,
-                          company: item.company,
-                          studentName:
-                              FirebaseAuth.instance.currentUser?.email ??
-                                  'Student',
                         );
                         setState(() => item.isApplied = true);
                         notifyStudentDataChanged();

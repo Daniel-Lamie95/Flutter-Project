@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../../core/models/company_data.dart';
+import '../../core/models/internship.dart';
 import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
@@ -18,16 +19,6 @@ class CompanyApplicationsScreen extends StatefulWidget {
 class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
   final _service = InternshipService();
   String _searchQuery = '';
-
-  List<CompanyInternship> get _filteredInternships {
-    if (_searchQuery.isEmpty) return mockCompanyInternships;
-    final q = _searchQuery.toLowerCase();
-    return mockCompanyInternships
-        .where((i) =>
-            i.title.toLowerCase().contains(q) ||
-            i.company.toLowerCase().contains(q))
-        .toList();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,8 +57,11 @@ class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
                     color: AppColors.primary.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Icon(Icons.people_rounded,
-                      color: AppColors.primary, size: 26),
+                  child: const Icon(
+                    Icons.people_rounded,
+                    color: AppColors.primary,
+                    size: 26,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 const Column(
@@ -83,7 +77,10 @@ class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
                     ),
                     Text(
                       'Total Applications',
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                      style: TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 13,
+                      ),
                     ),
                   ],
                 ),
@@ -112,39 +109,54 @@ class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
           const SizedBox(height: 12),
 
           Expanded(
-            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            child: StreamBuilder<List<Internship>>(
               stream: _service.streamCompanyInternships(),
               builder: (context, snapshot) {
                 if (snapshot.hasError) {
-                  return Center(child: Text('Could not load postings: ${snapshot.error}'));
+                  return Center(
+                    child: Text('Could not load postings: ${snapshot.error}'),
+                  );
                 }
                 if (!snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                var items = snapshot.data!.docs.map((doc) {
-                  final data = doc.data();
+                var items = snapshot.data!.map((internship) {
                   return CompanyInternship(
-                    id: doc.id,
-                    title: (data['title'] ?? 'Internship').toString(),
-                    company: (data['company'] ?? 'Company').toString(),
+                    id: internship.id,
+                    title: internship.title.isEmpty
+                        ? 'Internship'
+                        : internship.title,
+                    company: internship.company.isEmpty
+                        ? 'Company'
+                        : internship.company,
                     logoAsset: 'Skills/google_logo.jpg',
-                    duration: (data['duration'] ?? '3 Months').toString(),
-                    location: (data['location'] ?? 'Remote').toString(),
-                    field: (data['field'] ?? '').toString(),
-                    description: (data['description'] ?? '').toString(),
+                    duration: internship.duration.isEmpty
+                        ? '3 Months'
+                        : internship.duration,
+                    location: internship.location.isEmpty
+                        ? 'Remote'
+                        : internship.location,
+                    field: internship.field,
+                    description: internship.description,
                     applicantsCount: 0,
                   );
                 }).toList();
                 if (_searchQuery.isNotEmpty) {
                   final q = _searchQuery.toLowerCase();
-                  items = items.where((i) =>
-                      i.title.toLowerCase().contains(q) ||
-                      i.company.toLowerCase().contains(q)).toList();
+                  items = items
+                      .where(
+                        (i) =>
+                            i.title.toLowerCase().contains(q) ||
+                            i.company.toLowerCase().contains(q),
+                      )
+                      .toList();
                 }
                 if (items.isEmpty) {
                   return const Center(
-                    child: Text('No internship postings yet.',
-                        style: TextStyle(color: AppColors.textMuted)),
+                    child: Text(
+                      'No internship postings yet.',
+                      style: TextStyle(color: AppColors.textMuted),
+                    ),
                   );
                 }
                 return ListView.separated(
@@ -159,23 +171,33 @@ class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
-                                child: Image.asset(item.logoAsset,
-                                    width: 44, height: 44, fit: BoxFit.cover),
+                                child: Image.asset(
+                                  item.logoAsset,
+                                  width: 44,
+                                  height: 44,
+                                  fit: BoxFit.cover,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(item.title,
-                                        style: const TextStyle(
-                                            color: AppColors.textDark,
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700)),
-                                    Text(item.company,
-                                        style: const TextStyle(
-                                            color: AppColors.textMuted,
-                                            fontSize: 13)),
+                                    Text(
+                                      item.title,
+                                      style: const TextStyle(
+                                        color: AppColors.textDark,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      item.company,
+                                      style: const TextStyle(
+                                        color: AppColors.textMuted,
+                                        fontSize: 13,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -192,8 +214,11 @@ class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
                                   );
                                   if (updated == true) setState(() {});
                                 },
-                                icon: const Icon(Icons.edit_outlined,
-                                    color: AppColors.primary, size: 20),
+                                icon: const Icon(
+                                  Icons.edit_outlined,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                ),
                               ),
                             ],
                           ),
@@ -205,7 +230,6 @@ class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
                                 MaterialPageRoute(
                                   builder: (_) => ApplicantsListScreen(
                                     internshipTitle: item.title,
-                                    internshipId: item.id,
                                   ),
                                 ),
                               );

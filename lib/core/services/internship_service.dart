@@ -1,13 +1,18 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../models/internship.dart';
+
 class InternshipService {
-  final _db = FirebaseFirestore.instance;
-  final _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _db;
+  final FirebaseAuth _auth;
+
+  InternshipService({FirebaseFirestore? db, FirebaseAuth? auth})
+    : _db = db ?? FirebaseFirestore.instance,
+      _auth = auth ?? FirebaseAuth.instance;
 
   Future<String> postInternship({
     required String title,
-    required String company,
     required String duration,
     required String location,
     required String field,
@@ -19,116 +24,151 @@ class InternshipService {
     List<String> resources = const [],
     List<String> milestones = const [],
   }) async {
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) throw Exception('No authenticated company found.');
+    final user = await _requireUserWithRole('company');
+    final companyName = (user['companyName'] as String? ?? '').trim();
+    if (companyName.isEmpty) {
+      throw StateError('Complete your company profile before posting.');
+    }
+    if (title.trim().isEmpty) {
+      throw ArgumentError('Internship title is required.');
+    }
 
-    final doc = await _db.collection('internships').add({
-      'title': title,
-      'company': company,
-      'duration': duration,
-      'location': location,
-      'field': field,
-      'description': description,
-      'qualifications': qualifications,
-      'skills': skills,
-      'tools': tools,
-      'responsibilities': responsibilities,
-      'resources': resources,
-      'milestones': milestones,
-      'companyId': uid,
-      'status': 'Open',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
+    final internship = Internship(
+      id: '',
+      title: title,
+      company: companyName,
+      duration: duration,
+      location: location,
+      field: field,
+      description: description,
+      companyId: _auth.currentUser!.uid,
+      qualifications: qualifications,
+      skills: skills,
+      tools: tools,
+      responsibilities: responsibilities,
+      resources: resources,
+      milestones: milestones,
+    );
+    final doc = await _db
+        .collection('internships')
+        .add(internship.toFirestore());
     return doc.id;
   }
 
   Future<void> updateInternship({
     required String internshipId,
-    required Map<String, dynamic> updates,
+    required String title,
+    required String duration,
+    required String location,
+    required String field,
+    required String description,
   }) async {
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) throw Exception('No authenticated company found.');
+    await _requireUserWithRole('company');
+    if (title.trim().isEmpty) {
+      throw ArgumentError('Internship title is required.');
+    }
 
+    final uid = _auth.currentUser!.uid;
     final ref = _db.collection('internships').doc(internshipId);
     final snapshot = await ref.get();
     if (!snapshot.exists || snapshot.data()?['companyId'] != uid) {
-      throw Exception('You can only edit your own internship postings.');
+      throw StateError('You can only edit your own internship postings.');
     }
 
     await ref.update({
-      ...updates,
+      'title': title.trim(),
+      'duration': duration.trim(),
+      'location': location.trim(),
+      'field': field.trim(),
+      'description': description.trim(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> streamInternships() {
+  Stream<List<Internship>> streamInternships() {
     return _db
         .collection('internships')
         .where('status', isEqualTo: 'Open')
-        .orderBy('createdAt', descending: true)
-        .snapshots();
+        .snapshots()
+        .map((snapshot) {
+          final internships = snapshot.docs
+              .map(Internship.fromFirestore)
+              .toList();
+          internships.sort((a, b) {
+            final aDate = a.createdAt;
+            final bDate = b.createdAt;
+            if (aDate == null) return bDate == null ? 0 : 1;
+            if (bDate == null) return -1;
+            return bDate.compareTo(aDate);
+          });
+          return internships;
+        });
   }
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> streamCompanyInternships() {
+  Stream<List<Internship>> streamCompanyInternships() {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return const Stream.empty();
     return _db
         .collection('internships')
         .where('companyId', isEqualTo: uid)
-        .snapshots();
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs.map(Internship.fromFirestore).toList(),
+        );
   }
 
   Future<void> applyForInternship({
     required String internshipId,
-    required String internshipTitle,
-    required String company,
-    required String studentName,
+    @Deprecated('Application details are read from Firestore.')
+    String? internshipTitle,
+    @Deprecated('Application details are read from Firestore.') String? company,
+    @Deprecated('The student profile supplies the applicant name.')
+    String? studentName,
   }) async {
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) throw Exception('No authenticated student found.');
-
-    final studentDoc = await _db.collection('users').doc(uid).get();
-    final student = studentDoc.data();
-    if (student == null) throw Exception('Student profile not found.');
-    if ((student['cvUrl'] as String? ?? '').trim().isEmpty) {
-      throw Exception('Please add your CV link before applying.');
+    final student = await _requireUserWithRole('student');
+    final uid = _auth.currentUser!.uid;
+    final cvUrl = (student['cvUrl'] as String? ?? '').trim();
+    if (cvUrl.isEmpty) {
+      throw StateError('Please add your CV link before applying.');
     }
 
-    final internshipDoc =
-        await _db.collection('internships').doc(internshipId).get();
-    if (!internshipDoc.exists) throw Exception('Internship no longer exists.');
-    final internship = internshipDoc.data()!;
-    if (internship['status'] != 'Open') {
-      throw Exception('This internship is no longer open.');
-    }
-
-    final existing = await _db
+    final internshipRef = _db.collection('internships').doc(internshipId);
+    final applicationRef = _db
         .collection('applications')
-        .where('internshipId', isEqualTo: internshipId)
-        .where('studentId', isEqualTo: uid)
-        .limit(1)
-        .get();
-    if (existing.docs.isNotEmpty) {
-      throw Exception('You have already applied to this internship.');
-    }
+        .doc('${internshipId}_$uid');
 
-    await _db.collection('applications').add({
-      'internshipId': internshipId,
-      'internshipTitle': internshipTitle,
-      'company': company,
-      'companyId': internship['companyId'],
-      'studentId': uid,
-      'studentName': (student['name'] ?? studentName).toString(),
-      'studentEmail': (student['email'] ?? '').toString(),
-      'studentUniversity': (student['university'] ?? '').toString(),
-      'studentMajor': (student['major'] ?? '').toString(),
-      'studentBio': (student['bio'] ?? '').toString(),
-      'studentSkills': List<String>.from(student['skills'] ?? const []),
-      'cvUrl': student['cvUrl'],
-      'status': 'Pending',
-      'appliedAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
+    await _db.runTransaction((transaction) async {
+      final internshipSnapshot = await transaction.get(internshipRef);
+      if (!internshipSnapshot.exists) {
+        throw StateError('Internship no longer exists.');
+      }
+      final internship = Internship.fromFirestore(internshipSnapshot);
+      if (internship.status != 'Open') {
+        throw StateError('This internship is no longer open.');
+      }
+
+      final existingApplication = await transaction.get(applicationRef);
+      if (existingApplication.exists) {
+        throw StateError('You have already applied to this internship.');
+      }
+
+      transaction.set(applicationRef, {
+        'internshipId': internship.id,
+        'internshipTitle': internship.title,
+        'company': internship.company,
+        'companyId': internship.companyId,
+        'studentId': uid,
+        'studentName': (student['name'] as String? ?? '').trim(),
+        'studentEmail': (student['email'] as String? ?? '').trim(),
+        'studentUniversity': (student['university'] as String? ?? '').trim(),
+        'studentMajor': (student['major'] as String? ?? '').trim(),
+        'studentBio': (student['bio'] as String? ?? '').trim(),
+        'studentSkills': _stringList(student['skills']),
+        'cvUrl': cvUrl,
+        'status': 'Pending',
+        'appliedAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
     });
   }
 
@@ -159,15 +199,23 @@ class InternshipService {
     String applicationId,
     String status,
   ) async {
-    const allowed = {'Pending', 'Under Review', 'Shortlisted', 'Accepted', 'Rejected'};
-    if (!allowed.contains(status)) throw ArgumentError('Invalid application status.');
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) throw Exception('No authenticated company found.');
+    const allowed = {
+      'Pending',
+      'Under Review',
+      'Shortlisted',
+      'Accepted',
+      'Rejected',
+    };
+    if (!allowed.contains(status)) {
+      throw ArgumentError('Invalid application status.');
+    }
+    await _requireUserWithRole('company');
 
+    final uid = _auth.currentUser!.uid;
     final ref = _db.collection('applications').doc(applicationId);
     final snapshot = await ref.get();
     if (!snapshot.exists || snapshot.data()?['companyId'] != uid) {
-      throw Exception('You can only review applications for your company.');
+      throw StateError('You can only review applications for your company.');
     }
 
     await ref.update({
@@ -177,11 +225,29 @@ class InternshipService {
   }
 
   Future<void> updateCompanyProfile(Map<String, dynamic> updates) async {
-    final uid = _auth.currentUser?.uid;
-    if (uid == null) throw Exception('No authenticated company found.');
-    await _db.collection('users').doc(uid).set({
+    await _requireUserWithRole('company');
+    const allowedFields = {'companyName', 'location', 'phone', 'linkedin'};
+    if (updates.keys.any((key) => !allowedFields.contains(key))) {
+      throw ArgumentError('Company profile contains unsupported fields.');
+    }
+    await _db.collection('users').doc(_auth.currentUser!.uid).update({
       ...updates,
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    });
   }
+
+  Future<Map<String, dynamic>> _requireUserWithRole(String role) async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) throw StateError('Please sign in first.');
+    final snapshot = await _db.collection('users').doc(uid).get();
+    final data = snapshot.data();
+    if (data == null || data['role'] != role) {
+      throw StateError('A $role account is required for this action.');
+    }
+    return data;
+  }
+
+  static List<String> _stringList(dynamic value) => value is Iterable
+      ? value.whereType<String>().toList(growable: false)
+      : const [];
 }

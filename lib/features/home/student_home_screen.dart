@@ -541,7 +541,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                             studentService.getCurrentStudentId(),
                       );
                     } catch (_) {}
-                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Applied to ${item.company}!'),
