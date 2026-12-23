@@ -1,5 +1,5 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:launchpathprojectfinal/core/models/internship.dart';
 import 'package:launchpathprojectfinal/core/models/student.dart';
 import 'package:launchpathprojectfinal/core/services/student_service.dart';
 import 'package:launchpathprojectfinal/core/utils/student_photo_provider.dart';
@@ -12,7 +12,6 @@ import '../../core/widgets/app_card.dart';
 import '../applications/student_applications_screen.dart';
 import '../courses/course_player_screen.dart';
 import '../courses/courses_screen.dart';
-import '../internships/apply_internship_screen.dart';
 import '../internships/internship_details_screen.dart';
 import '../internships/internships_screen.dart';
 import '../profile/student_profile_screen.dart';
@@ -26,8 +25,11 @@ class StudentHomeScreen extends StatefulWidget {
 
 class _StudentHomeScreenState extends State<StudentHomeScreen> {
   int _currentTab = 0;
+  final Set<String> _appliedInternshipIds = {};
 
   final StudentService studentService = StudentService();
+  final InternshipService _internshipService = InternshipService();
+  late final _internshipStream = _internshipService.streamInternships();
 
   Student? _student;
   bool _isLoading = true;
@@ -376,15 +378,61 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
           const SizedBox(height: 12),
           SizedBox(
             height: 200,
-            child: Builder(
-              builder: (context) {
-                final recommended = mockInternships
-                    .where((i) => !i.isApplied)
+            child: StreamBuilder<List<Internship>>(
+              stream: _internshipStream,
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Text(
+                      'Could not load internships: ${snapshot.error}',
+                      style: const TextStyle(color: AppColors.textMuted),
+                    ),
+                  );
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final recommended = snapshot.data!
+                    .map((internship) {
+                      final location = internship.location.isEmpty
+                          ? 'Remote'
+                          : internship.location;
+                      final requirements = [
+                        ...internship.qualifications,
+                        ...internship.skills,
+                      ];
+                      return InternshipItem(
+                        id: internship.id,
+                        company: internship.company.isEmpty
+                            ? 'Company'
+                            : internship.company,
+                        logoAsset: 'Skills/google_logo.jpg',
+                        title: internship.title.isEmpty
+                            ? 'Internship'
+                            : internship.title,
+                        type: location.toLowerCase().contains('on-site')
+                            ? 'On-site'
+                            : 'Remote',
+                        location: location,
+                        term: internship.duration.isEmpty
+                            ? '3 Months'
+                            : internship.duration,
+                        description: internship.description,
+                        isApplied: _appliedInternshipIds.contains(
+                          internship.id,
+                        ),
+                        requirements: requirements.isEmpty
+                            ? const ['Currently enrolled in a relevant field']
+                            : requirements,
+                      );
+                    })
+                    .where((internship) => !internship.isApplied)
                     .toList();
                 if (recommended.isEmpty) {
                   return const Center(
                     child: Text(
-                      'All internships applied!',
+                      'No internships available right now.',
                       style: TextStyle(color: AppColors.textMuted),
                     ),
                   );
@@ -530,18 +578,23 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               Expanded(
                 child: ElevatedButton(
                   onPressed: () async {
-                    setState(() => item.isApplied = true);
-                    notifyStudentDataChanged();
                     try {
-                      await InternshipService().applyForInternship(
-                        internshipId: '${item.company}_${item.title}',
-                        internshipTitle: item.title,
-                        company: item.company,
-                        studentName:
-                            FirebaseAuth.instance.currentUser?.email ??
-                            studentService.getCurrentStudentId(),
+                      await _internshipService.applyForInternship(
+                        internshipId: item.id,
                       );
-                    } catch (_) {}
+                      if (!mounted) return;
+                      setState(() => _appliedInternshipIds.add(item.id));
+                      notifyStudentDataChanged();
+                    } catch (error) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(error.toString()),
+                          backgroundColor: AppColors.error,
+                        ),
+                      );
+                      return;
+                    }
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text('Applied to ${item.company}!'),
