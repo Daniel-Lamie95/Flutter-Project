@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/models/student_data.dart';
+import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import 'internship_details_screen.dart';
@@ -12,26 +14,25 @@ class InternshipsScreen extends StatefulWidget {
 }
 
 class _InternshipsScreenState extends State<InternshipsScreen> {
+  final _service = InternshipService();
   String _selectedFilter = 'All';
   bool _showSearch = false;
   String _searchQuery = '';
 
-  List<InternshipItem> get _filteredInternships {
-    final available = mockInternships.where((i) {
+  List<InternshipItem> _filteredInternships(List<InternshipItem> available) {
+    final filtered = available.where((i) {
       if (i.isApplied) return false;
-      if (_searchQuery.isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        return i.title.toLowerCase().contains(q) ||
-            i.company.toLowerCase().contains(q) ||
-            i.location.toLowerCase().contains(q);
-      }
-      return true;
+      if (_searchQuery.isEmpty) return true;
+      final q = _searchQuery.toLowerCase();
+      return i.title.toLowerCase().contains(q) ||
+          i.company.toLowerCase().contains(q) ||
+          i.location.toLowerCase().contains(q);
     });
-    if (_selectedFilter == 'All') return available.toList();
+    if (_selectedFilter == 'All') return filtered.toList();
     if (_selectedFilter == 'Saved') {
-      return available.where((i) => i.isSaved).toList();
+      return filtered.where((i) => i.isSaved).toList();
     }
-    return available.where((i) => i.type == _selectedFilter).toList();
+    return filtered.where((i) => i.type == _selectedFilter).toList();
   }
 
   @override
@@ -125,12 +126,52 @@ class _InternshipsScreenState extends State<InternshipsScreen> {
             ),
             const SizedBox(height: 16),
             Expanded(
-              child: ListView.separated(
-                itemCount: _filteredInternships.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 14),
-                itemBuilder: (context, index) {
-                  final item = _filteredInternships[index];
-                  return _buildCard(item);
+              child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: _service.streamInternships(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(child: Text('Could not load internships: ${snapshot.error}'));
+                  }
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final internships = snapshot.data!.docs.map((doc) {
+                    final data = doc.data();
+                    final location = (data['location'] ?? 'Remote').toString();
+                    final qualifications =
+                        List<String>.from(data['qualifications'] ?? const []);
+                    final skills = List<String>.from(data['skills'] ?? const []);
+                    final requirements = [...qualifications, ...skills];
+                    return InternshipItem(
+                      id: doc.id,
+                      company: (data['company'] ?? 'Company').toString(),
+                      logoAsset: 'Skills/google_logo.jpg',
+                      title: (data['title'] ?? 'Internship').toString(),
+                      type: location.toLowerCase().contains('on-site')
+                          ? 'On-site'
+                          : 'Remote',
+                      location: location,
+                      term: (data['duration'] ?? '3 Months').toString(),
+                      description: (data['description'] ?? '').toString(),
+                      requirements: requirements.isEmpty
+                          ? const ['Currently enrolled in a relevant field']
+                          : requirements,
+                    );
+                  }).toList();
+                  final filtered = _filteredInternships(internships);
+                  if (filtered.isEmpty) {
+                    return const Center(
+                      child: Text(
+                        'No internships match your filters.',
+                        style: TextStyle(color: AppColors.textMuted),
+                      ),
+                    );
+                  }
+                  return ListView.separated(
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 14),
+                    itemBuilder: (context, index) => _buildCard(filtered[index]),
+                  );
                 },
               ),
             ),

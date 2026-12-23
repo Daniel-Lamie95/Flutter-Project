@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../core/models/company_data.dart';
+import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_card.dart';
 import 'applicants_list_screen.dart';
@@ -14,6 +16,7 @@ class CompanyApplicationsScreen extends StatefulWidget {
 }
 
 class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
+  final _service = InternshipService();
   String _searchQuery = '';
 
   List<CompanyInternship> get _filteredInternships {
@@ -109,101 +112,113 @@ class _CompanyApplicationsScreenState extends State<CompanyApplicationsScreen> {
           const SizedBox(height: 12),
 
           Expanded(
-            child: ListView.separated(
-              itemCount: _filteredInternships.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final item = _filteredInternships[index];
-                return AppCard(
-                  child: Column(
-                    children: [
-                      Row(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _service.streamCompanyInternships(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) {
+                  return Center(child: Text('Could not load postings: ${snapshot.error}'));
+                }
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                var items = snapshot.data!.docs.map((doc) {
+                  final data = doc.data();
+                  return CompanyInternship(
+                    id: doc.id,
+                    title: (data['title'] ?? 'Internship').toString(),
+                    company: (data['company'] ?? 'Company').toString(),
+                    logoAsset: 'Skills/google_logo.jpg',
+                    duration: (data['duration'] ?? '3 Months').toString(),
+                    location: (data['location'] ?? 'Remote').toString(),
+                    field: (data['field'] ?? '').toString(),
+                    description: (data['description'] ?? '').toString(),
+                    applicantsCount: 0,
+                  );
+                }).toList();
+                if (_searchQuery.isNotEmpty) {
+                  final q = _searchQuery.toLowerCase();
+                  items = items.where((i) =>
+                      i.title.toLowerCase().contains(q) ||
+                      i.company.toLowerCase().contains(q)).toList();
+                }
+                if (items.isEmpty) {
+                  return const Center(
+                    child: Text('No internship postings yet.',
+                        style: TextStyle(color: AppColors.textMuted)),
+                  );
+                }
+                return ListView.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return AppCard(
+                      child: Column(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.asset(
-                              item.logoAsset,
-                              width: 44,
-                              height: 44,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  item.title,
-                                  style: const TextStyle(
-                                    color: AppColors.textDark,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  item.company,
-                                  style: const TextStyle(
-                                    color: AppColors.textMuted,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: AppColors.lavenderBg,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '${item.applicantsCount} Applicants',
-                              style: const TextStyle(
-                                color: AppColors.primary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                          Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.asset(item.logoAsset,
+                                    width: 44, height: 44, fit: BoxFit.cover),
                               ),
-                            ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(item.title,
+                                        style: const TextStyle(
+                                            color: AppColors.textDark,
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700)),
+                                    Text(item.company,
+                                        style: const TextStyle(
+                                            color: AppColors.textMuted,
+                                            fontSize: 13)),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Edit Internship',
+                                onPressed: () async {
+                                  final updated = await Navigator.push<bool>(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => PostInternshipScreen(
+                                        existingInternship: item,
+                                      ),
+                                    ),
+                                  );
+                                  if (updated == true) setState(() {});
+                                },
+                                icon: const Icon(Icons.edit_outlined,
+                                    color: AppColors.primary, size: 20),
+                              ),
+                            ],
                           ),
-                          IconButton(
-                            tooltip: 'Edit Internship',
-                            onPressed: () async {
-                              final updated = await Navigator.push<bool>(
+                          const SizedBox(height: 12),
+                          ElevatedButton(
+                            onPressed: () {
+                              Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (_) => PostInternshipScreen(
-                                    existingInternship: item,
+                                  builder: (_) => ApplicantsListScreen(
+                                    internshipTitle: item.title,
+                                    internshipId: item.id,
                                   ),
                                 ),
                               );
-                              if (updated == true) setState(() {});
                             },
-                            icon: const Icon(Icons.edit_outlined,
-                                color: AppColors.primary, size: 20),
+                            style: ElevatedButton.styleFrom(
+                              minimumSize: const Size(double.infinity, 42),
+                            ),
+                            child: const Text('View Applicants →'),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ApplicantsListScreen(
-                                internshipTitle: item.title,
-                              ),
-                            ),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          minimumSize: const Size(double.infinity, 42),
-                        ),
-                        child: const Text('View Applicants →'),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 );
               },
             ),

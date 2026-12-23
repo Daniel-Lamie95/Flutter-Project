@@ -167,26 +167,35 @@ class _InternshipDetailsScreenState extends State<InternshipDetailsScreen> {
                   const SizedBox(height: 24),
                   ElevatedButton(
                     onPressed: () async {
-                      setState(() => item.isApplied = true);
-                      notifyStudentDataChanged();
                       try {
                         await InternshipService().applyForInternship(
-                          internshipId: '${item.company}_${item.title}',
+                          internshipId: item.id,
                           internshipTitle: item.title,
                           company: item.company,
                           studentName:
                               FirebaseAuth.instance.currentUser?.email ??
                                   'Student',
                         );
-                      } catch (_) {}
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Applied to ${item.company}!'),
-                          backgroundColor: AppColors.primary,
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
+                        setState(() => item.isApplied = true);
+                        notifyStudentDataChanged();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Applied to ${item.company}!'),
+                            backgroundColor: AppColors.primary,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      } catch (error) {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(error.toString()),
+                            backgroundColor: AppColors.error,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
                     },
                     child: Text(
                       item.isApplied ? 'Applied ✓' : 'Apply for Internship',

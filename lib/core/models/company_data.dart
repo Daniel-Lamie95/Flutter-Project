@@ -1,4 +1,5 @@
 class CompanyInternship {
+  String id;
   String title;
   String company;
   String logoAsset;
@@ -9,6 +10,7 @@ class CompanyInternship {
   int applicantsCount;
 
   CompanyInternship({
+    this.id = '',
     required this.title,
     required this.company,
     required this.logoAsset,

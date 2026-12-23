@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/services/internship_service.dart';
 
 class EditCompanyProfileScreen extends StatefulWidget {
   final String companyName;
@@ -122,14 +123,24 @@ class _EditCompanyProfileScreenState extends State<EditCompanyProfileScreen> {
                   TextField(controller: _linkedinCtrl),
                   const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context, {
+                    onPressed: () async {
+                      final updates = {
                         'companyName': _nameCtrl.text.trim(),
                         'email': _emailCtrl.text.trim(),
                         'location': _locationCtrl.text.trim(),
                         'phone': _phoneCtrl.text.trim(),
                         'linkedin': _linkedinCtrl.text.trim(),
-                      });
+                      };
+                      try {
+                        await InternshipService().updateCompanyProfile(updates);
+                        if (!mounted) return;
+                        Navigator.pop(context, updates);
+                      } catch (error) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Could not save profile: $error')),
+                        );
+                      }
                     },
                     child: const Text('Save Changes'),
                   ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/services/auth_service.dart';
 import '../../core/widgets/app_card.dart';
 import 'company_applications_screen.dart';
 import 'edit_company_profile_screen.dart';
@@ -260,7 +261,9 @@ class _CompanyHomeScreenState extends State<CompanyHomeScreen> {
           ),
           const SizedBox(height: 12),
           ElevatedButton.icon(
-            onPressed: () {
+            onPressed: () async {
+              await AuthService().signOut();
+              if (!context.mounted) return;
               Navigator.pushNamedAndRemoveUntil(context, '/', (r) => false);
             },
             icon: const Icon(Icons.logout_rounded),

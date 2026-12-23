@@ -53,6 +53,18 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
       item.location = _locationController.text.trim();
       item.field = _fieldController.text.trim();
       item.description = _descriptionController.text.trim();
+      if (item.id.isNotEmpty) {
+        await InternshipService().updateInternship(
+          internshipId: item.id,
+          updates: {
+            'title': item.title,
+            'duration': item.duration,
+            'location': item.location,
+            'field': item.field,
+            'description': item.description,
+          },
+        );
+      }
       Navigator.pop(context, true);
       return;
     }
@@ -67,46 +79,30 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
         : _fieldController.text.trim();
     final description = _descriptionController.text.trim();
 
-    mockCompanyInternships.insert(
-      0,
-      CompanyInternship(
-        title: title,
-        company: 'Google',
-        logoAsset: 'Skills/google_logo.jpg',
-        duration: _duration,
-        location: location,
-        field: field,
-        description: description,
-        applicantsCount: 0,
-      ),
-    );
-    mockInternships.insert(
-      0,
-      InternshipItem(
-        company: 'Google',
-        logoAsset: 'Skills/google_logo.jpg',
-        title: title,
-        type: location.toLowerCase().contains('on-site') ? 'On-site' : 'Remote',
-        location: location,
-        term: _duration,
-        description: description.isEmpty
-            ? 'Join our team and gain hands-on experience.'
-            : description,
-        requirements: const [
-          "Currently pursuing a Bachelor's degree",
-          'Strong fundamentals in the field',
-        ],
-      ),
-    );
-
     try {
-      await InternshipService().postInternship(
+      final internshipId = await InternshipService().postInternship(
         title: title,
         company: 'Google',
         duration: _duration,
         location: location,
         field: field,
         description: description,
+        qualifications: const ["Currently pursuing a Bachelor's degree"],
+        skills: const ['Strong fundamentals in the field'],
+      );
+      mockCompanyInternships.insert(
+        0,
+        CompanyInternship(
+          id: internshipId,
+          title: title,
+          company: 'Google',
+          logoAsset: 'Skills/google_logo.jpg',
+          duration: _duration,
+          location: location,
+          field: field,
+          description: description,
+          applicantsCount: 0,
+        ),
       );
     } catch (_) {}
 
