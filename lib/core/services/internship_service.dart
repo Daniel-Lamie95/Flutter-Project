@@ -13,6 +13,7 @@ class InternshipService {
 
   Future<String> postInternship({
     required String title,
+    String? company,
     required String duration,
     required String location,
     required String field,
@@ -105,30 +106,33 @@ class InternshipService {
         });
   }
 
-  Stream<List<Internship>> streamCompanyInternships() {
+  Stream<QuerySnapshot<Map<String, dynamic>>> streamCompanyInternships() {
     final uid = _auth.currentUser?.uid;
     if (uid == null) return const Stream.empty();
     return _db
         .collection('internships')
         .where('companyId', isEqualTo: uid)
-        .snapshots()
-        .map(
-          (snapshot) => snapshot.docs.map(Internship.fromFirestore).toList(),
-        );
+        .snapshots();
   }
 
   Future<void> applyForInternship({
     required String internshipId,
-    @Deprecated('Application details are read from Firestore.')
     String? internshipTitle,
-    @Deprecated('Application details are read from Firestore.') String? company,
-    @Deprecated('The student profile supplies the applicant name.')
     String? studentName,
+    String? company,
+    String? university,
+    String? major,
+    String? bio,
+    String? whyJoin,
+    String? cvUrl,
   }) async {
     final student = await _requireUserWithRole('student');
     final uid = _auth.currentUser!.uid;
-    final cvUrl = (student['cvUrl'] as String? ?? '').trim();
-    if (cvUrl.isEmpty) {
+    final profileCvUrl = (student['cvUrl'] as String? ?? '').trim();
+    final applicationCvUrl = profileCvUrl.isNotEmpty
+        ? profileCvUrl
+        : (cvUrl ?? '').trim();
+    if (applicationCvUrl.isEmpty) {
       throw StateError('Please add your CV link before applying.');
     }
 
@@ -158,13 +162,15 @@ class InternshipService {
         'company': internship.company,
         'companyId': internship.companyId,
         'studentId': uid,
-        'studentName': (student['name'] as String? ?? '').trim(),
+        'studentName': (student['name'] as String? ?? studentName ?? '').trim(),
         'studentEmail': (student['email'] as String? ?? '').trim(),
-        'studentUniversity': (student['university'] as String? ?? '').trim(),
-        'studentMajor': (student['major'] as String? ?? '').trim(),
-        'studentBio': (student['bio'] as String? ?? '').trim(),
+        'studentUniversity':
+            (student['university'] as String? ?? university ?? '').trim(),
+        'studentMajor': (student['major'] as String? ?? major ?? '').trim(),
+        'studentBio': (student['bio'] as String? ?? bio ?? '').trim(),
+        'whyJoin': (whyJoin ?? '').trim(),
         'studentSkills': _stringList(student['skills']),
-        'cvUrl': cvUrl,
+        'cvUrl': applicationCvUrl,
         'status': 'Pending',
         'appliedAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
@@ -193,6 +199,27 @@ class InternshipService {
       query = query.where('internshipId', isEqualTo: internshipId);
     }
     return query.snapshots();
+  }
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> streamAllApplications() =>
+      streamCompanyApplications();
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> streamApplicantsForInternship(
+    String internshipId,
+  ) => streamCompanyApplications(internshipId: internshipId);
+
+  Future<void> closeInternship(String internshipId) async {
+    await _requireUserWithRole('company');
+    final uid = _auth.currentUser!.uid;
+    final ref = _db.collection('internships').doc(internshipId);
+    final snapshot = await ref.get();
+    if (!snapshot.exists || snapshot.data()?['companyId'] != uid) {
+      throw StateError('You can only close your own internship postings.');
+    }
+    await ref.update({
+      'status': 'closed',
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   Future<void> updateApplicationStatus(

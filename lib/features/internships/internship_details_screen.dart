@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/student_data.dart';
+import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
 import 'apply_internship_screen.dart';
 

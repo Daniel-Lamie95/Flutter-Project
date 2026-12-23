@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
 import '../../core/models/company_data.dart';
 import '../../core/services/internship_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -65,7 +66,10 @@ class ApplicantsListScreen extends StatelessWidget {
                   ),
                   const Text(
                     'Tap a candidate to view full details',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 13.5),
+                    style: TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 13.5,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   Expanded(
@@ -78,15 +82,17 @@ class ApplicantsListScreen extends StatelessWidget {
                               if (snapshot.connectionState ==
                                   ConnectionState.waiting) {
                                 return const Center(
-                                    child: CircularProgressIndicator());
+                                  child: CircularProgressIndicator(),
+                                );
                               }
                               final docs = snapshot.data?.docs ?? [];
                               if (docs.isEmpty) {
                                 return const Center(
                                   child: Text(
                                     'No applicants yet for this internship.',
-                                    style:
-                                        TextStyle(color: AppColors.textMuted),
+                                    style: TextStyle(
+                                      color: AppColors.textMuted,
+                                    ),
                                   ),
                                 );
                               }
@@ -97,26 +103,33 @@ class ApplicantsListScreen extends StatelessWidget {
                                 itemBuilder: (context, index) {
                                   final doc = docs[index];
                                   final data = doc.data();
-                                  final name = (data['studentName'] ?? 'Student')
+                                  final name =
+                                      (data['studentName'] ?? 'Student')
+                                          .toString();
+                                  final status = (data['status'] ?? 'Pending')
                                       .toString();
-                                  final status =
-                                      (data['status'] ?? 'Pending').toString();
-                                  final rawSkills = data['skills'];
+                                  final rawSkills =
+                                      data['studentSkills'] ?? data['skills'];
                                   final applicant = ApplicantItem(
                                     name: name,
                                     university:
-                                        (data['university'] ?? 'University')
+                                        (data['studentUniversity'] ??
+                                                data['university'] ??
+                                                'University')
                                             .toString(),
                                     major:
-                                        (data['major'] ?? 'Computer Science')
+                                        (data['studentMajor'] ??
+                                                data['major'] ??
+                                                'Computer Science')
                                             .toString(),
                                     appliedFor: internshipTitle,
                                     appliedOn: 'Recently',
-                                    bio: (data['bio'] ??
-                                            'Student applicant on LaunchPath.')
-                                        .toString(),
-                                    whyJoin:
-                                        (data['whyJoin'] ?? '').toString(),
+                                    bio:
+                                        (data['studentBio'] ??
+                                                data['bio'] ??
+                                                'Student applicant on LaunchPath.')
+                                            .toString(),
+                                    whyJoin: (data['whyJoin'] ?? '').toString(),
                                     cvUrl: data['cvUrl'] as String?,
                                     skills: rawSkills is List
                                         ? rawSkills.whereType<String>().toList()
@@ -228,10 +241,7 @@ class ApplicantsListScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          const Icon(
-            Icons.chevron_right_rounded,
-            color: AppColors.primary,
-          ),
+          const Icon(Icons.chevron_right_rounded, color: AppColors.primary),
         ],
       ),
     );

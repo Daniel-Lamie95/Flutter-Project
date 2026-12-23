@@ -61,62 +61,10 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
         : _fieldController.text.trim();
     final description = _descriptionController.text.trim();
 
-    if (_isEditing) {
-      setState(() => _isLoading = true);
-      final item = widget.existingInternship!;
-      item.title = title;
-      item.duration = _duration;
-      item.location = location;
-      item.field = field;
-      item.description = description;
-      if (item.id != null) {
-        try {
-          await InternshipService().updateInternship(
-            internshipId: item.id!,
-            title: title,
-            duration: _duration,
-            location: location,
-            field: field,
-            description: description,
-          );
-        } catch (e) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                  content: Text('Error updating: $e'),
-                  backgroundColor: AppColors.error),
-            );
-          }
-        }
-      }
-      if (!mounted) return;
-      setState(() => _isLoading = false);
-      Navigator.pop(context, true);
-      return;
-    }
-
-    setState(() => _isLoading = true);
-    String? createdId;
-    try {
-      createdId = await InternshipService().postInternship(
-        title: title,
-        company: widget.companyName,
-        duration: _duration,
-        location: location,
-        field: field,
-        description: description,
-      );
-    } catch (_) {}
-
     try {
       final service = InternshipService();
       if (_isEditing) {
         final item = widget.existingInternship!;
-        if (item.id.isEmpty) {
-          throw StateError(
-            'This internship cannot be edited because it has no ID.',
-          );
-        }
         await service.updateInternship(
           internshipId: item.id,
           title: title,
@@ -169,11 +117,19 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
     final item = widget.existingInternship;
     if (item == null) return;
     setState(() => _isLoading = true);
-    item.status = 'closed';
-    if (item.id != null) {
-      try {
-        await InternshipService().closeInternship(item.id!);
-      } catch (_) {}
+    try {
+      await InternshipService().closeInternship(item.id);
+      item.status = 'closed';
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not close internship: $error'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
     }
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -303,7 +259,8 @@ class _PostInternshipScreenState extends State<PostInternshipScreen> {
                   ? const CircularProgressIndicator(color: Colors.white)
                   : Text(_isEditing ? 'Save Changes' : 'Publish Internship'),
             ),
-            if (_isEditing && widget.existingInternship?.status != 'closed') ...[
+            if (_isEditing &&
+                widget.existingInternship?.status != 'closed') ...[
               const SizedBox(height: 10),
               ElevatedButton.icon(
                 onPressed: _isLoading ? null : _closeInternship,
